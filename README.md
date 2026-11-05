@@ -19,7 +19,7 @@ setup; do not evolve it. The migration story that led here is in
 | Path | What |
 | --- | --- |
 | `build/omarchy-setup.sh` | System-layer deploy (idempotent, self-sudoes). See below. |
-| `build/setup-patch.sh`, `build/rebuild-patch.sh`, `build/*.patch` | Patched-kernel build loop (`setup-patch.sh` stages into `~/build/linux/`). |
+| `build/setup-patch.sh`, `build/rebuild-patch.sh`, `build/rebuild-omarchy-patch.sh`, `build/*.patch` | Patched-kernel build loops: stock fallback kernel (`~/build/linux/`) and the `linux-omarchy` boot kernel (`setup-patch.sh --omarchy` -> `~/build/linux-omarchy/`). |
 | `config/modprobe.d/` | SPI SIEN(1) reroute, dw_dmac blacklist, kbd/screen backlight floors -> `/etc/modprobe.d/`. |
 | `config/udev/rules.d/` | `60-spi-pio.rules` (SPI runtime-PM pin), `90-power-profile.rules` (AC/battery profile switch, pending Phase 6 testing). |
 | `config/actkbd/` | F5/F6 backlight stepping: conf, systemd unit, helper script. |
@@ -31,14 +31,15 @@ setup; do not evolve it. The migration story that led here is in
 | `config/bash/bashrc-personal` | Shell fragments sourced by `~/.bashrc`. |
 | `flake.nix` / `home.nix` | home-manager, user scope only (pending Phase 4.3 slim-down). |
 | `docs/macbookpro12-1-keyboard-*.md` | The full keyboard-fix saga: SPI DMA quirk, kernel patches, S3 resume, backlight. |
-| `docs/omarchy-4.5.0-upgrade-plan.md` | Upgrade to Omarchy 4.5.0 incl. porting the kernel patch stack onto `linux-omarchy`. In progress. |
+| `docs/omarchy-4.5.0-upgrade-plan.md` | Upgrade to Omarchy 4.5.0 incl. porting the kernel patch stack onto `linux-omarchy`. Executed 2026-11-05. |
 | `maint/` | Manual radio-recovery helpers: `bt-recover`, `wifi-recover` (the latter also runs automatically on resume via the system-sleep hook). |
 
 ## Two apply surfaces
 
 - **System layer** (`sudo`, `/etc`, packages): `./build/omarchy-setup.sh`.
   Deploys modprobe.d, the mkinitcpio MODULES drop-in, the udev rule, actkbd,
-  the patched kernel (`pacman -U` from `~/build/linux/linux/`), the IgnorePkg
+  the patched kernels (`pacman -U` from `~/build/linux/linux/` and
+  `~/build/linux-omarchy/linux-omarchy/`), the IgnorePkg
   hold, and the `pre-refresh-pacman.d/keep-ignorepkg` hook. cmp-gated; only
   rebuilds the initramfs when something changed.
 - **User layer** (`$HOME`, nix): `./rebuild.sh` (home-manager switch).
@@ -56,10 +57,12 @@ dead until Phase "keyboard fix" completes below (also true in the installer).
    `git clone <this-repo> ~/omarchy-setup`.
 3. **Packages**: `yay -S acpi_call-dkms actkbd` (AUR; run from a terminal,
    not a foot split, in case yay prompts for sudo).
-4. **Kernel**: restore the stashed packages from backup if available
-   (`~/backup/kernel-pkgs/linux-*.pkg.tar.zst` -> `~/build/linux/linux/`),
-   otherwise build: `./build/setup-patch.sh && ~/build/linux/rebuild-patch.sh`
-   (1-2 h). `omarchy-setup.sh` installs them either way.
+4. **Kernel**: keep the `linux-omarchy` build under
+   `~/build/linux-omarchy/linux-omarchy/` (rebuild when the Omarchy version
+   moves: `./build/setup-patch.sh --omarchy`, ~1-2 h). Optionally keep a
+   stock-kernel fallback build under `~/build/linux/linux/`
+   (`./build/setup-patch.sh && ~/build/linux/rebuild-patch.sh`).
+   `omarchy-setup.sh` installs whichever stack has built packages.
 5. **Deploy**: `./build/omarchy-setup.sh`.
 6. **Reboot and verify**:
    ```sh
@@ -87,8 +90,10 @@ omarchy pkg add <pkg>   # repo or AUR installs
 omarchy commands        # discover everything else
 ```
 
-- **Kernel bumps** (~monthly): `~/build/linux/rebuild-patch.sh`, reboot.
-  IgnorePkg keeps `omarchy update` off the patched kernel; the
+- **Kernel bumps** (follows Omarchy releases; the boot kernel is patched
+  `linux-omarchy`): `~/build/linux-omarchy/rebuild-omarchy-patch.sh`, reboot.
+  The stock loop (`~/build/linux/rebuild-patch.sh`) is the emergency fallback
+  only. IgnorePkg keeps `omarchy update` off both stacks; the
   `pre-refresh-pacman.d/keep-ignorepkg` hook re-adds the hold after
   `omarchy refresh pacman` rewrites `/etc/pacman.conf`.
 - **Rollback**: snapper snapshots + Limine snapshot menu replace the old

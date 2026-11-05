@@ -260,6 +260,28 @@ bump `pkgrel`, `updpkgsums`, `makepkg`, install). `build/setup-patch.sh` copies
 (default `~/build/linux/`) - run it once, then `~/build/linux/rebuild-patch.sh`
 after each kernel bump.
 
+### 2026-11-05 addendum: the boot kernel is now patched `linux-omarchy`
+
+With Omarchy 4.5 the machine boots `linux-omarchy` (first in Limine's
+`BOOT_ORDER`), which ships its own PKGBUILD (omacom-io/omarchy-pkgs). The
+stock-`linux` loop above is now the **fallback** path. The current boot
+kernel is built the same way, but against the omarchy-pkgs recipe:
+
+```sh
+./build/setup-patch.sh --omarchy              # stages into ~/build/linux-omarchy/
+~/build/linux-omarchy/rebuild-omarchy-patch.sh
+```
+
+The script clones `omacom-io/omarchy-pkgs`, inserts both local SPI patches
+into `source=()` in order, bumps `pkgrel` (e.g. `-2.1`), imports the
+`validpgpkeys`, drops the `linux-omarchy-nvidia-open` split package (its
+`nvidia-utils` makedep pulls in an unwanted driver stack), and installs
+only `linux-omarchy` + `linux-omarchy-headers`, ending with
+`sudo limine-mkinitcpio linux-omarchy`. IgnorePkg now holds both stacks
+(`linux linux-headers linux-docs linux-omarchy linux-omarchy-headers`); the
+`keep-ignorepkg` hook re-adds them after `omarchy refresh pacman`.
+The full port walkthrough: docs/omarchy-4.5.0-upgrade-plan.md.
+
 ## References
 
 - Upstream series (v16, 2026-07, in review): patch "disable DMA for Apple

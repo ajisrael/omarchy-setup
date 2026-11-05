@@ -39,8 +39,11 @@
 #       The brcmfmac auto-reload hook is NOT installed: suspension is stock,
 #       the WiFi hook was disabled via maint/disable-suspend-hooks.sh.
 #   - patched kernel packages           -> pacman -U from ~/build/linux/linux/
-#   - IgnorePkg hold in /etc/pacman.conf + the pre-refresh-pacman hook that
-#       re-adds it after `omarchy refresh pacman` rewrites pacman.conf
+#       (stock fallback) and ~/build/linux-omarchy/linux-omarchy/ (the
+#       linux-omarchy build we actually boot)
+#   - IgnorePkg hold in /etc/pacman.conf for both stacks + the
+#       pre-refresh-pacman hook that re-adds it after `omarchy refresh pacman`
+#       rewrites pacman.conf
 #
 # See docs/omarchy-migration-plan.md (Phase 2) for the full story.
 set -euo pipefail
@@ -51,6 +54,10 @@ UDEV_SRC="$DIR/config/udev/rules.d"
 ACTKBD_SRC="$DIR/config/actkbd"
 LIBINPUT_SRC="$DIR/config/libinput"
 KERNEL_BUILD_DIR="$HOME/build/linux/linux"
+# Patched linux-omarchy build output (rebuild-omarchy-patch.sh). PKGDIR is a
+# copy of the omarchy-pkgs/linux-omarchy PKGBUILD dir, so packages land here.
+OMK_BUILD_DIR="$HOME/build/linux-omarchy/linux-omarchy"
+OMK_IGNORE_PKG="linux-omarchy linux-omarchy-headers"
 KBD_DEV="/dev/input/by-path/pci-0000:00:15.4-cs-00-event-kbd"
 
 CHANGED=0
@@ -138,24 +145,63 @@ else
     echo "    no built kernel packages in $KERNEL_BUILD_DIR - skipping (run ~/build/linux/rebuild-patch.sh)"
 fi
 
-echo "==> IgnorePkg hold"
-if ! grep -q '^IgnorePkg' /etc/pacman.conf; then
-    sudo sed -i '/^HoldPkg/a IgnorePkg = linux linux-headers linux-docs' /etc/pacman.conf
-    echo "    added IgnorePkg = linux linux-headers linux-docs"
+echo "==> patched linux-omarchy kernel"
+if compgen -G "$OMK_BUILD_DIR/linux-omarchy-[0-9]*.pkg.tar.zst" >/dev/null; then
+    pkgfile=$(ls "$OMK_BUILD_DIR"/linux-omarchy-[0-9]*.pkg.tar.zst | head -1)
+    pkgver_rel=$(basename "$pkgfile" | sed -E 's/^linux-omarchy-(.*)-x86_64\.pkg\.tar\.zst$/\1/')
+    installed=$(pacman -Q linux-omarchy 2>/dev/null | awk '{print $2}')
+    if [ "$pkgver_rel" = "$installed" ]; then
+        echo "    patched linux-omarchy $installed already installed"
+    else
+        echo "    installing $pkgver_rel (installed: ${installed:-none})"
+        sudo pacman -U --noconfirm \
+            "$OMK_BUILD_DIR"/linux-omarchy-[0-9]*.pkg.tar.zst \
+            "$OMK_BUILD_DIR"/linux-omarchy-headers-[0-9]*.pkg.tar.zst
+        CHANGED=1   # pacman hooks already rebuilt initramfs; flag not strictly needed
+    fi
 else
-    echo "    already present"
+    echo "    no built linux-omarchy packages in $OMK_BUILD_DIR - skipping (run ~/build/linux-omarchy/rebuild-omarchy-patch.sh)"
 fi
+
+echo "==> IgnorePkg hold (stock fallback + patched Omarchy kernel)"
+# Make sure the IgnorePkg line carries every held package, appending to the
+# existing line when present and inserting a fresh line when not.
+ensure_ignorepkg() {
+    for want in "$@"; do
+        if grep -q '^IgnorePkg' /etc/pacman.conf; then
+            if ! grep '^IgnorePkg' /etc/pacman.conf | grep -qE "(^|[[:space:]])${want}([[:space:]]|$)"; then
+                sudo sed -i "/^IgnorePkg/ s/$/ $want/" /etc/pacman.conf
+                echo "    added $want to IgnorePkg"
+            else
+                echo "    $want already held"
+            fi
+        else
+            sudo sed -i "/^HoldPkg/a IgnorePkg = $want" /etc/pacman.conf
+            echo "    added IgnorePkg = $want"
+        fi
+    done
+}
+ensure_ignorepkg linux linux-headers linux-docs $OMK_IGNORE_PKG
 
 echo "==> pre-refresh-pacman hook (survives 'omarchy refresh pacman')"
 HOOK="$HOME/.config/omarchy/hooks/pre-refresh-pacman.d/keep-ignorepkg"
 mkdir -p "$(dirname "$HOOK")"
 cat > "$HOOK" <<'EOF'
 #!/bin/bash
-# Re-add the patched-kernel hold after omarchy-refresh-pacman rewrites
-# /etc/pacman.conf from the channel template.
-if ! grep -q '^IgnorePkg' /etc/pacman.conf; then
-  sudo sed -i '/^HoldPkg/a IgnorePkg = linux linux-headers linux-docs' /etc/pacman.conf
-fi
+# Re-add the patched-kernel holds (stock fallback + linux-omarchy) after
+# omarchy-refresh-pacman rewrites /etc/pacman.conf from the channel template.
+ensure_ignorepkg() {
+  for want in "$@"; do
+    if grep -q '^IgnorePkg' /etc/pacman.conf; then
+      if ! grep '^IgnorePkg' /etc/pacman.conf | grep -qE "(^|[[:space:]])${want}([[:space:]]|$)"; then
+        sudo sed -i "/^IgnorePkg/ s/$/ $want/" /etc/pacman.conf
+      fi
+    else
+      sudo sed -i "/^HoldPkg/a IgnorePkg = $want" /etc/pacman.conf
+    fi
+  done
+}
+ensure_ignorepkg linux linux-headers linux-docs linux-omarchy linux-omarchy-headers
 EOF
 chmod +x "$HOOK"
 

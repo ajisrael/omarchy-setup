@@ -206,12 +206,21 @@ then greps the journal for hook output and checks health. A wedge can make
 the machine fail to suspend at all, which also makes the D3-timeout symptom
 directly observable from this script.
 
-## Patched kernel loop
+## Patched kernel loop (linux-omarchy is the boot kernel)
 
-~monthly, when Arch bumps `linux`: `~/build/linux/rebuild-patch.sh`
-(staged by `./build/setup-patch.sh`), which builds and `pacman -U`s the new
-patched packages. IgnorePkg protects them from `omarchy update`; the
+As of 2026-11-05 the machine boots patched `linux-omarchy` (Omarchy 4.5+):
+when an Omarchy release bumps `linux-omarchy`, run
+`~/build/linux-omarchy/rebuild-omarchy-patch.sh` (staged by
+`./build/setup-patch.sh --omarchy`, clones `omacom-io/omarchy-pkgs` and
+inserts both SPI patches into `source=()`), then reboot. Verify the patches
+still apply (`--fuzz=0`) before building. The stock `linux` stack is kept
+ONLY as a Limine fallback entry and its loop (`~/build/linux/rebuild-patch.sh`)
+as the emergency fallback path.
+
+IgnorePkg protects both stacks (`linux linux-headers linux-docs
+linux-omarchy linux-omarchy-headers`) from `omarchy update`; the
 `pre-refresh-pacman.d/keep-ignorepkg` hook survives pacman.conf rewrites.
-See docs/macbookpro12-1-keyboard-kernel-patch.md before touching patches.
+See docs/macbookpro12-1-keyboard-kernel-patch.md (stock saga + the
+2026-11 linux-omarchy addendum) before touching patches.
 The `\\_SB` double-backslash in `apple-keyboard-spi.conf` is load-bearing -
 never "fix" it to one backslash.

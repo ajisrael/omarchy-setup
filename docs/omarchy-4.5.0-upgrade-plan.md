@@ -1,5 +1,10 @@
 # Omarchy 4.5.0 Upgrade Plan - Bespoke Kernel + Patch Stack Port
 
+**Executed 2026-11-05**: Omarchy 4.5.0-3 running on patched `linux-omarchy`
+7.2.15-2.1 (quirk verified in dmesg, stock `linux` kept as the Limine
+fallback). Phase 5 (IgnorePkg/hook) landed the same day. Kept as the record
+and template for the next Omarchy version bump.
+
 Status: **in progress**. Rewritten 2026-11-05 against Omarchy 4.0.0-1
 (installed) and v4.5.0 (latest stable on `pkgs.omarchy.org/stable`).
 Supersedes the 2026-09-17 4.0.4 version of this document.
