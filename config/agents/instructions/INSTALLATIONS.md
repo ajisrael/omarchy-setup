@@ -48,6 +48,19 @@ globally, use this priority order:
    `config/skills/install-axi.sh` (e.g. lavish-axi), which live in
    `~/.npm-global/bin`.
 
+## mise-managed user-scope tools (outside this tier order)
+
+Some CLIs on this box predate or sit outside the tier order because they are
+version-manager installs in `$HOME`, not system packages: opencode, claude,
+codex, gh, node, pi (see `~/.config/mise/config.toml`). Updating them is just
+`mise up <tool>` and touches no system state.
+
+Trap (observed 2026-10): `mise up opencode` resolved `latest` to a phantom
+`2.0.32` (aqua backend serving a version with no GitHub release) and failed
+with a 404. Always verify the real newest release first via the GitHub API
+(`https://api.github.com/repos/anomalyco/opencode/releases/latest`) and then
+pin explicitly: `mise install opencode@<that-version>`.
+
 Record *why* a package landed at a lower tier right next to the
 `home.packages` entry, `home.activation` block, `omarchy pkg add`, or
 `yay` command - e.g. "no Arch package" or "needs user-scope pinning".

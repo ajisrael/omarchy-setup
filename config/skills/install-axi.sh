@@ -13,10 +13,16 @@
 # Also regenerates each package's local SKILL.md via sync-axi-skill.sh on
 # every run (not only when the version changes), so bumping a version here
 # and running ./rebuild.sh updates both the binary and its matching skill
-# together with no manual re-copy/re-diff. So far gh-axi, chrome-devtools-axi
-# and lavish-axi are installed; add more installAxiPkg lines below as new
-# axi family packages are adopted (tasks-axi/quota-axi are not yet ported
-# from the dotfiles repo).
+# together with no manual re-copy/re-diff. Add more installAxiPkg lines below
+# as new axi family packages are adopted.
+#
+# gh-axi, lavish-axi, tasks-axi and quota-axi are the firstmate fleet's
+# blocking dependencies: firstmate's bin/fm-bootstrap.sh refuses to dispatch
+# work without them and treats an installed version below its floor as
+# MISSING. Keep these pins at or above the floors owned there (gh-axi 0.1.29,
+# lavish-axi 0.1.77 for boards / 0.1.80 for synchronous reply acceptance,
+# tasks-axi 0.2.6); the floors track the current latest release of each tool
+# and are expected to drift upward.
 #
 # chrome-devtools-axi must stay >= 0.1.31: chrome-devtools-mcp 1.8+ requires
 # pageId on page-scoped tools, and the pageId-injection fix landed there
@@ -46,6 +52,8 @@ installAxiPkg() {
   bash "$sync_script" "$npm_bin" "$pkg" "$skillName" "${skills_dir}/${skillName}"
 }
 
-installAxiPkg gh-axi 0.1.27 gh-axi
+installAxiPkg gh-axi 0.1.35 gh-axi
 installAxiPkg chrome-devtools-axi 0.1.34 chrome-devtools-axi
-installAxiPkg lavish-axi 0.1.42 lavish
+installAxiPkg lavish-axi 0.1.82 lavish
+installAxiPkg tasks-axi 0.2.6 tasks-axi
+installAxiPkg quota-axi 0.1.57 quota-axi

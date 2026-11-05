@@ -8,6 +8,15 @@
 #
 # Prerequisites (one-time, NOT done here):
 #   yay -S acpi_call-dkms actkbd        # AUR packages (yay must run as user)
+#   yay -S no-mistakes-bin              # firstmate's PR-gate pipeline CLI.
+#                                       # No Arch package and no nixpkgs
+#                                       # attribute exist, so AUR is the tier
+#                                       # below. Must stay >= 1.46.0: firstmate
+#                                       # requires the structured pipeline
+#                                       # attestation older builds do not
+#                                       # write, and reports it MISSING below
+#                                       # that floor. The -bin variant is the
+#                                       # prebuilt release, no local build.
 #   ~/build/linux/rebuild-patch.sh      # builds+installs the patched kernel;
 #                                       # if already built but not installed,
 #                                       # this script installs the packages

@@ -192,18 +192,22 @@ in
       source = link "pi/models.json";
       force = true;
     };
-    # Agent skills: gh-axi / chrome-devtools-axi / lavish - vendored, pinned
-    # versions. Each repo copy (config/skills/<name>/SKILL.md) is regenerated
-    # from its pinned npm package by the installAxi activation below, then
-    # linked here so this box's harnesses pick it up. ~/.agents/skills is the
-    # generic convention (opencode, codex, etc.); ~/.claude/skills is Claude
-    # Code's.
+    # Agent skills: gh-axi / chrome-devtools-axi / lavish / tasks-axi /
+    # quota-axi - vendored, pinned versions. Each repo copy
+    # (config/skills/<name>/SKILL.md) is regenerated from its pinned npm
+    # package by the installAxi activation below, then linked here so this
+    # box's harnesses pick it up. ~/.agents/skills is the generic convention
+    # (opencode, codex, etc.); ~/.claude/skills is Claude Code's.
     ".agents/skills/gh-axi/SKILL.md".source = link "skills/gh-axi/SKILL.md";
     ".claude/skills/gh-axi/SKILL.md".source = link "skills/gh-axi/SKILL.md";
     ".agents/skills/chrome-devtools-axi/SKILL.md".source = link "skills/chrome-devtools-axi/SKILL.md";
     ".claude/skills/chrome-devtools-axi/SKILL.md".source = link "skills/chrome-devtools-axi/SKILL.md";
     ".agents/skills/lavish/SKILL.md".source = link "skills/lavish/SKILL.md";
     ".claude/skills/lavish/SKILL.md".source = link "skills/lavish/SKILL.md";
+    ".agents/skills/tasks-axi/SKILL.md".source = link "skills/tasks-axi/SKILL.md";
+    ".claude/skills/tasks-axi/SKILL.md".source = link "skills/tasks-axi/SKILL.md";
+    ".agents/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
+    ".claude/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
     # Global agent context (port of dotfiles' home/AGENTS.md + instructions):
     # one canonical file each, symlinked to the harness locations. Unlike the
     # dotfiles repo this only wires opencode (no claude/codex).
