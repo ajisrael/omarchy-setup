@@ -1,6 +1,10 @@
 // opencode -> Omarchy notification bridge (user-scope plugin, auto-discovered
 // from ~/.config/opencode/plugins/).
 //
+// opencode v2 plugin format (OpenCode 2 dropped v1 plugin functions):
+// default-export a definition with an id + setup(ctx); events come from
+// ctx.event.subscribe(). See opencode.ai/v2/docs/build/plugins/migrate-v1.
+//
 // When a session needs the user - permission ask, question, error, or the
 // agent going idle after work - raise an Omarchy toast via
 // omarchy-notification-send (part of the omarchy.notifications shell daemon,
@@ -15,11 +19,20 @@
 // menu and Accept/Reject POST back to the opencode server directly - no jump
 // to the session window needed for the mechanical approvals.
 //
-// Deliberately dependency-free: no npm imports, so the auto-discovery loader
-// and a plain plugin file link both work; no extra bun install step.
+// v2 note on process env: server plugins run inside the opencode service
+// process, which is forked by the TUI that first brought the server up, so
+// its tmux env is that opener's pane - not necessarily every TUI connected
+// later. Fine for the dominant single-TUI case; a second TUI in another pane
+// still gets toasts, but click-to-jump aims at the first TUI's pane.
+//
+// Deliberately dependency-free: no @opencode/plugin import (a plain default
+// object satisfies the loader), so the auto-discovery loader and repo-file
+// linking both work with no bun install step.
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const run = promisify(execFile);
 
@@ -27,200 +40,257 @@ const run = promisify(execFile);
 // read-only - consumed, never edited).
 const NOTIFIER = "/usr/share/omarchy/bin/omarchy-notification-send";
 
-export const OmarchyNotifyPlugin = async ({ client, serverUrl, directory }: any) => {
-  const log = (level: string, message: string) => {
-    client.app
-      .log({ body: { service: "omarchy-notify", level, message } })
-      .catch(() => {});
-  };
+// v2: the service record under ~/.local/state/opencode/service.json carries
+// {url, pid, password} of the running server, and this plugin executes inside
+// that very process, so the pid match gives us OUR server URL without v1's
+// injected serverUrl input. The single-record file is owned by the newest
+// server; the pid check makes that assumption explicit instead of silent.
+const stateDir = () => {
+  const env = (globalThis.process?.env ?? {}) as Record<string, string>;
+  return env.XDG_STATE_HOME
+    ? join(env.XDG_STATE_HOME, "opencode")
+    : join(env.HOME ?? "", ".local/state/opencode");
+};
 
-  // The opencode process inherits the tmux pane context of the shell that
-  // launched it, so at load time the pane + socket give us a stable jump
-  // address. Both are captured once here and baked into every toast's click
-  // command: by click time the exec runs from Omarchy's shell process, which
-  // has no tmux env and couldn't resolve any of this itself.
-  const pane = (globalThis.process?.env?.TMUX_PANE ?? "").trim();
-  let socket = "";
-  if (pane) {
-    try {
-      const { stdout } = await run("tmux", ["display-message", "-p", "#{socket_path}"]);
-      socket = stdout.trim();
-    } catch {
-      log("warn", "TMUX_PANE set but tmux socket query failed");
+const ownServerUrl = (): string => {
+  const pid = (globalThis.process ?? { pid: -1 }).pid;
+  try {
+    const rec = JSON.parse(readFileSync(join(stateDir(), "service.json"), "utf8"));
+    const url = Array.isArray(rec) ? rec.find((r) => r.pid === pid)?.url : rec.pid === pid ? rec.url : "";
+    return String(url ?? "");
+  } catch {
+    return "";
+  }
+};
+
+export default {
+  id: "omarchy-notify",
+  async setup(ctx) {
+    const log = (level: string, message: string) => {
+      // ctx is an opencode client too; app.log = structured server logging.
+      // Swallow anything (hookless hosts, absent app domain) - a toast
+      // plugin must never break session startup.
+      try {
+        Promise.resolve((ctx as any).app?.log?.({
+          body: { service: "omarchy-notify", level, message },
+        })).catch?.(() => {});
+      } catch {}
+    };
+
+    // The opencode process inherits the tmux pane context of the shell that
+    // launched it, so at load time the pane + socket give us a stable jump
+    // address. Both are captured once here and baked into every toast's click
+    // command: by click time the exec runs from Omarchy's shell process, which
+    // has no tmux env and couldn't resolve any of this itself.
+    const env = (globalThis.process?.env ?? {}) as Record<string, string>;
+    const pane = (env.TMUX_PANE ?? "").trim();
+    let socket = "";
+    if (pane) {
+      try {
+        const { stdout } = await run("tmux", ["display-message", "-p", "#{socket_path}"]);
+        socket = stdout.trim();
+      } catch {
+        log("warn", "TMUX_PANE set but tmux socket query failed");
+      }
     }
-  }
 
-  let jumpCmd = "";
-  const home = (globalThis.process?.env?.HOME ?? "").trim();
-  const jump = `${home}/.local/bin/omarchy-notification-jump`;
-  if (home) {
-    // --pane targets the exact pane (socket disambiguates which server);
-    // outside tmux, --terminal only focuses the terminal window.
-    jumpCmd = pane
-      ? `${jump}${socket ? " --socket " + shellQuote(socket) : ""} --pane ${shellQuote(pane)}`
-      : `${jump} --terminal`;
-  }
-  if (!pane) log("info", "outside tmux: toasts send without click-to-jump");
+    let jumpCmd = "";
+    const home = (env.HOME ?? "").trim();
+    const jump = `${home}/.local/bin/omarchy-notification-jump`;
+    if (home) {
+      // --pane targets the exact pane (socket disambiguates which server);
+      // outside tmux, --terminal only focuses the terminal window.
+      jumpCmd = pane
+        ? `${jump}${socket ? " --socket '" + socket.replace(/'/g, `'\\''`) + "'" : ""} --pane '${pane.replace(/'/g, `'\\''`)}'`
+        : `${jump} --terminal`;
+    }
+    if (!pane) log("info", "outside tmux: toasts send without click-to-jump");
 
-  function shellQuote(s: string) {
-    return "'" + s.replace(/'/g, `'\\''`) + "'";
-  }
+    function shellQuote(s: string) {
+      return "'" + s.replace(/'/g, `'\\''`) + "'";
+    }
 
-  // Permission toasts click through to the respond menu: Accept/Reject POST
-  // straight to this opencode server (serverUrl is handed to the plugin
-  // itself, so no discovery), Jump still bakes the tmux jump command.
-  let permCmd = "";
-  const menuScript = `${home}/.local/bin/omarchy-permission-menu`;
-  if (home && serverUrl) {
-    const base = [
-      "--server", shellQuote(String(serverUrl).replace(/\/+$/, "")),
-      directory ? "--directory " + shellQuote(String(directory)) : "",
-      socket ? "--socket " + shellQuote(socket) : "",
-      pane ? "--pane " + shellQuote(pane) : "",
-    ].filter(Boolean).join(" ");
-    permCmd = `${menuScript} ${base}`;
-  } else if (home) {
-    log("warn", "no serverUrl: permission toasts will jump instead of offering Accept/Reject");
-  }
+    // Permission toasts click through to the respond menu: Accept/Reject POST
+    // straight to this opencode server (URL resolved from the service record;
+    // the ask's session + permission ids are baked per toast at event time),
+    // Jump still bakes the tmux jump command.
+    const serverUrl = ownServerUrl();
+    let permCmd = "";
+    const menuScript = `${home}/.local/bin/omarchy-permission-menu`;
+    if (home && serverUrl) {
+      const base = [
+        "--server", shellQuote(String(serverUrl).replace(/\/+$/, "")),
+        ctx.location?.directory ? "--directory " + shellQuote(String(ctx.location.directory)) : "",
+        socket ? "--socket " + shellQuote(socket) : "",
+        pane ? "--pane " + shellQuote(pane) : "",
+      ].filter(Boolean).join(" ");
+      permCmd = `${menuScript} ${base}`;
+    } else if (home) {
+      log("warn", "no matching service record: permission toasts will jump instead of offering Accept/Reject");
+    }
 
-  // Per-session title cache: the summary opencode generates for the session
-  // is the fastest "which window do I go to" answer a toast can carry, so it
-  // is the body line of every toast.
-  const titles = new Map<string, string>();
-  const titleFor = async (sessionID: string) => {
-    if (!sessionID) return "";
-    if (titles.has(sessionID)) return titles.get(sessionID)!;
-    const res = await client.session.get({ path: { id: sessionID } }).catch(() => null);
-    const title = String(res?.data?.title ?? "");
-    if (title) titles.set(sessionID, title);
-    return title;
-  };
+    // Per-session title cache: the summary opencode generates for the session
+    // is the fastest "which window do I go to" answer a toast can carry, so it
+    // is the body line of every toast.
+    const titles = new Map<string, string>();
+    const titleFor = async (sessionID: string) => {
+      if (!sessionID) return "";
+      if (titles.has(sessionID)) return titles.get(sessionID)!;
+      const res = await Promise.resolve((ctx as any).session.get({ sessionID })).catch(() => null);
+      const title = String(res?.data?.title ?? res?.title ?? "");
+      if (title) titles.set(sessionID, title);
+      return title;
+    };
 
-  const project = (globalThis.process?.cwd?.() ?? "").split("/").pop() ?? "";
+    const project = ((ctx.location?.directory ?? globalThis.process?.cwd?.() ?? "")
+      .split("/")
+      .pop() ?? "").replace(/'/g, `'\\''`);
 
-  const notify = (headline: string, body: string, execOverride?: string) => {
-    // --app-name opencode (not the omarchy-action default): while DND is on
-    // the toast is suppressed on screen but still written to notification
-    // history, so a burst of agent asks overnight remains catch-up-able.
-    // --exec bakes the click command into the omarchy-exec hint, which the
-    // daemon runs detached on click - a libnotify action would instead keep
-    // this opencode process blocked on the toast and die unanswered whenever
-    // the shell restarts underneath it.
-    const exec = execOverride ?? jumpCmd;
-    const args = [
-      "--app-name", "opencode",
-      "-u", "normal",
-      "-t", "10000",
-      ...(exec ? ["--exec", exec] : []),
-      headline,
-      body,
-    ];
-    return run(NOTIFIER, args).catch((e) => log("debug", `toast failed: ${e}`));
-  };
+    const notify = (headline: string, body: string, execOverride?: string) => {
+      // --app-name opencode (not the omarchy-action default): while DND is on
+      // the toast is suppressed on screen but still written to notification
+      // history, so a burst of agent asks overnight remains catch-up-able.
+      // --exec bakes the click command into the omarchy-exec hint, which the
+      // daemon runs detached on click - a libnotify action would instead keep
+      // this opencode process blocked on the toast and die unanswered whenever
+      // the shell restarts underneath it.
+      const exec = execOverride ?? jumpCmd;
+      const args = [
+        "--app-name", "opencode",
+        "-u", "normal",
+        "-t", "10000",
+        ...(exec ? ["--exec", exec] : []),
+        headline,
+        body,
+      ];
+      return run(NOTIFIER, args).catch((e) => log("debug", `toast failed: ${e}`));
+    };
 
-  // Suppression: if this session's pane sits in the current window of some
-  // attached client, the user is looking right at it - no popup. The exact
-  // tmux comparison also survives the user dispatching to a different tmux
-  // session from a second client.
-  const paneIsVisible = async () => {
-    if (!pane) return false;
-    try {
-      const mine = await run("tmux", [
-        "display-message", "-p", "-t", pane, "#{session_name}|#{window_index}",
-      ]);
-      const [mySession, myWindow] = mine.stdout.trim().split("|");
-      const { stdout } = await run("tmux", [
-        "list-clients", "-F", "#{client_session}|#{window_index}",
-      ]);
-      return stdout
-        .trim()
-        .split("\n")
-        .some((l) => l.trim() === `${mySession}|${myWindow}`);
-    } catch {
+    // Suppression: if this session's pane sits in the current window of some
+    // attached client, the user is looking right at it - no popup. The exact
+    // tmux comparison also survives the user dispatching to a different tmux
+    // session from a second client.
+    const paneIsVisible = async () => {
+      if (!pane) return false;
+      try {
+        const mine = await run("tmux", [
+          "display-message", "-p", "-t", pane, "#{session_name}|#{window_index}",
+        ]);
+        const [mySession, myWindow] = mine.stdout.trim().split("|");
+        const { stdout } = await run("tmux", [
+          "list-clients", "-F", "#{client_session}|#{window_index}",
+        ]);
+        return stdout
+          .trim()
+          .split("\n")
+          .some((l) => l.trim() === `${mySession}|${myWindow}`);
+      } catch {
+        return false;
+      }
+    };
+
+    // Dedupe window: repeated asks of the same kind back-to-back are the same
+    // blocked state, not new ones (permission re-renders, idle firing right
+    // behind an error, ...). Cleared when the ask is answered.
+    const TTL = 20_000;
+    const last = new Map<string, number>();
+    const fresh = (key: string) => {
+      const t = last.get(key) ?? 0;
+      if (Date.now() - t < TTL) return true;
+      last.set(key, Date.now());
       return false;
-    }
-  };
+    };
 
-  // Dedupe window: repeated asks of the same kind back-to-back are the same
-  // blocked state, not new ones (permission re-renders, idle firing right
-  // behind an error, ...). Cleared when the ask is answered.
-  const TTL = 20_000;
-  const last = new Map<string, number>();
-  const fresh = (key: string) => {
-    const t = last.get(key) ?? 0;
-    if (Date.now() - t < TTL) return true;
-    last.set(key, Date.now());
-    return false;
-  };
+    // Sessions we owe an idle ping to: armed on every user message, spent the
+    // first time idle fires after it. Without the arming, an opencode that
+    // connects mid-idle (or sits idle we never saw busy) would toast for
+    // nothing.
+    const busy = new Set<string>();
 
-  // Sessions we owe an idle ping to: armed on every user message, spent the
-  // first time idle fires after it. Without the arming, an opencode that
-  // connects mid-idle (or sits idle we never saw busy) would toast for
-  // nothing.
-  const busy = new Set<string>();
+    const toast = async (sessionID: string, kind: string, headline: string) => {
+      if (await paneIsVisible()) return;
+      if (fresh(`${sessionID}:${kind}`)) return;
+      const title = (await titleFor(sessionID)) || project;
+      await notify(`${headline} - ${project}`, title || "session");
+    };
 
-  const toast = async (sessionID: string, kind: string, headline: string) => {
-    if (await paneIsVisible()) return;
-    if (fresh(`${sessionID}:${kind}`)) return;
-    const title = (await titleFor(sessionID)) || project;
-    await notify(`${headline} - ${project}`, title || "session");
-  };
+    // v2 event stream: one subscription left running in the background for the
+    // plugin's lifetime; the abort below is the cleanup function setup returns.
+    const controller = new AbortController();
+    const onEvent = async (event: any) => {
+      const props = event.properties ?? {};
+      const sid = props.sessionID ?? props.info?.sessionID ?? "";
 
-  return {
-    event: ({ event }: any) =>
-      (async () => {
-        const props = event.properties ?? {};
-        const sid = props.sessionID ?? props.info?.sessionID ?? "";
-
-        switch (event.type) {
-          case "message.updated": {
-            const info = props.info ?? {};
-            if (info.role === "user") busy.add(info.sessionID);
-            return;
-          }
-          case "session.status": {
-            if (props.status?.type === "busy") last.clear();
-            return;
-          }
-          case "permission.asked": {
-            if (permCmd) {
-              if (await paneIsVisible()) return;
-              if (fresh(`${sid}:permission`)) return;
-              // The menu prompt carries the actual ask ("Bash git push",
-              // "Edit <path>", ...) - the toast body keeps the session title.
-              const ask = String(props.title ?? "").split("\n")[0].slice(0, 60);
-              const title = (await titleFor(sid)) || project;
-              await notify(
-                `Permission needed - ${project}`,
-                title || "session",
-                `${permCmd} ${shellQuote(ask)}`,
-              );
-              return;
-            }
-            await toast(sid, "permission", "Permission needed");
-            return;
-          }
-          case "question.asked":
-            await toast(sid, "question", "Question waiting");
-            return;
-          case "session.error": {
-            if (props.error?.name === "MessageAbortedError") return; // user interrupt
-            await toast(sid, "error", "Session error");
-            return;
-          }
-          case "permission.replied":
-          case "question.replied": {
-            last.delete(`${sid}:permission`);
-            last.delete(`${sid}:question`);
-            return;
-          }
-          case "session.idle": {
-            if (!busy.has(sid)) return;
-            busy.delete(sid);
-            await toast(sid, "idle", "Waiting for input");
-            return;
-          }
+      switch (event.type) {
+        case "message.updated": {
+          const info = props.info ?? {};
+          if (info.role === "user") busy.add(info.sessionID);
+          return;
         }
-      })(),
-  };
+        case "session.status": {
+          if (props.status?.type === "busy") last.clear();
+          return;
+        }
+        case "permission.asked": {
+          if (permCmd) {
+            if (await paneIsVisible()) return;
+            if (fresh(`${sid}:permission`)) return;
+            // The menu prompt carries the actual ask ("Bash git push",
+            // "Edit <path>", ...) - the toast body keeps the session title.
+            // Ask ids make Accept/Reject PUT a targeted reply instead of the
+            // id-less v1 URL.
+            const ask = String(props.title ?? "").split("\n")[0].slice(0, 60);
+            const permissionID = String(props.id ?? props.requestID ?? "");
+            const ids = sid && permissionID
+              ? ` --session ${shellQuote(sid)} --permission ${shellQuote(permissionID)}`
+              : "";
+            const title = (await titleFor(sid)) || project;
+            await notify(
+              `Permission needed - ${project}`,
+              title || "session",
+              `${permCmd}${ids} ${shellQuote(ask)}`,
+            );
+            return;
+          }
+          await toast(sid, "permission", "Permission needed");
+          return;
+        }
+        case "question.asked":
+          await toast(sid, "question", "Question waiting");
+          return;
+        case "session.error": {
+          if (props.error?.name === "MessageAbortedError") return; // user interrupt
+          await toast(sid, "error", "Session error");
+          return;
+        }
+        case "permission.replied":
+        case "question.replied": {
+          last.delete(`${sid}:permission`);
+          last.delete(`${sid}:question`);
+          return;
+        }
+        case "session.idle": {
+          if (!busy.has(sid)) return;
+          busy.delete(sid);
+          await toast(sid, "idle", "Waiting for input");
+          return;
+        }
+      }
+    };
+
+    void (async () => {
+      try {
+        for await (const event of await ctx.event.subscribe({ signal: controller.signal })) {
+          // Never let one toast failure kill the loop.
+          await onEvent(event).catch((e) => log("debug", `event handling failed: ${e}`));
+        }
+      } catch (e: any) {
+        if (!controller.signal.aborted) {
+          log("warn", `event loop stopped: ${e?.message ?? e}`);
+        }
+      }
+    })().catch((e) => log("warn", `event loop failed to start: ${e}`));
+
+    return () => controller.abort();
+  },
 };
