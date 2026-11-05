@@ -1,14 +1,13 @@
-# Omarchy 4.0.4 Upgrade Plan - Bespoke Kernel + Patch Stack Port
+# Omarchy 4.5.0 Upgrade Plan - Bespoke Kernel + Patch Stack Port
 
-Status: **planned, not yet executed**. Written 2026-09-17 against
-Omarchy 4.0.0-1 (installed) and v4.0.4 (latest stable, packages already live
-on `pkgs.omarchy.org/stable`). No implementation has started.
+Status: **in progress**. Rewritten 2026-11-05 against Omarchy 4.0.0-1
+(installed) and v4.5.0 (latest stable on `pkgs.omarchy.org/stable`).
+Supersedes the 2026-09-17 4.0.4 version of this document.
 
 Chosen direction: **Option A - embrace the Omarchy kernel and port the
-MacBookPro12,1 SPI patch stack onto it.** Other options considered and
-rejected: keep booting the patched stock `linux` (Option B - fights future
-migrations over BOOT_ORDER and drifts further from the kernel Omarchy tests
-against), and stay on 4.0.0 (Option C - no upside).
+MacBookPro12,1 SPI patch stack onto it.** Rejected: keep booting the patched
+stock `linux` (fights future migrations over BOOT_ORDER and drifts from the
+kernel Omarchy tests against), and stay on 4.0.0 (no upside).
 
 Companion docs: [macbookpro12-1-keyboard-kernel-patch.md](macbookpro12-1-keyboard-kernel-patch.md)
 (current patch loop), [macbookpro12-1-keyboard-spi-fix.md](macbookpro12-1-keyboard-spi-fix.md),
@@ -19,168 +18,137 @@ Companion docs: [macbookpro12-1-keyboard-kernel-patch.md](macbookpro12-1-keyboar
 | | |
 |---|---|
 | Omarchy installed | 4.0.0-1 |
-| Latest stable | v4.0.4 (`omarchy 4.0.4-1` on the stable repo) |
-| Kernel installed | `linux 7.1.10.arch1-1.1` - locally patched, `IgnorePkg = linux linux-headers linux-docs` in `/etc/pacman.conf` |
-| Kernel incoming | `linux-omarchy 7.2.5-3` (also in repo: `linux-omarchy-bore`, `linux-omarchy-muqss`; default is plain) |
-| Bootloader | Limine; `/etc/default/limine` has the LUKS `cryptdevice` cmdline; `KERNEL_CMDLINE[default]` currently plain |
+| Latest stable | v4.5.0 (`omarchy 4.5.0-3`) |
+| Kernel installed | `linux 7.1.10.arch1-1.1` - locally patched, `IgnorePkg = linux linux-headers linux-docs` |
+| Kernel incoming | `linux-omarchy 7.2.15-1` |
+| Bootloader | Limine; `/etc/default/limine` has the LUKS `cryptdevice` cmdline |
+| pacman DB age | last synced 2026-08-21; `omarchy update` refreshes it |
 
-### What `omarchy update` will do (verified against v4.0.4 source)
+## Verified findings (2026-11-05)
 
-1. `pacman -Syu` upgrades `omarchy` to 4.0.4 and runs `omarchy-migrate`;
-   ~85 migrations are pending.
-2. Migration `1789325478` installs `linux-omarchy` + `linux-omarchy-headers`,
-   then rewrites `/etc/default/limine`:
-   - deletes any existing `BOOT_ORDER` and appends
-     `BOOT_ORDER="linux-omarchy, linux-omarchy-*, *, *fallback, Snapshots"`
-   - appends to `KERNEL_CMDLINE[default]`: `quiet splash loglevel=0 ...
-     initramfs_async=0` (the defaults file at
-     `/etc/limine-entry-tool.d/omarchy-defaults.conf` adds `CUSTOM_UKI_NAME="omarchy"`)
-   - runs `limine-mkinitcpio linux-omarchy`
-   - it exits early **only** for T2 Macs (`linux-t2` installed or running
-     kernel is `-t2`) - MacBookPro12,1 is pre-T2, so it does **not** skip us
-3. Migration `1789444024` installs `linux-omarchy-headers` (idempotent).
+- **Upstream 7.2.15 still needs the patch.** `drivers/spi/spi-pxa2xx-pci.c`
+  at `v7.2.15` still has `c->enable_dma = 1` with no DMI quirk. Omarchy's
+  `config.x86_64` sets `CONFIG_DW_DMAC_PCI=y`, so the module-blacklist
+  workaround still cannot remove the DMA device.
+- **Both local patches apply cleanly to 7.2.15** with `patch -p1 --fuzz=0`.
+  0001 only drifts by line offsets; 0002's suspend/resume context matches
+  exactly. No rebase needed for this bump.
+- **The kernel migration is unchanged in spirit** (`1789325478`): installs
+  `linux-omarchy` + headers (skipped only for T2 Macs), rewrites `BOOT_ORDER`
+  to `linux-omarchy, linux-omarchy-*, *, *fallback, Snapshots`, preserves the
+  LUKS cmdline, leaves the old kernel installed, and sets reboot-required.
+- **New: the PKGBUILD builds `linux-omarchy-nvidia-open` too.** Install only
+  `linux-omarchy` and `linux-omarchy-headers`; the NVIDIA package is useless
+  on this Mac.
+- **Signing keys are the same three** (`validpgpkeys`: Linus, Greg KH,
+  Krzysztof Wilczynski); the patch `.sig` files are signed by the last.
+- **The `keep-ignorepkg` hook lives at**
+  `~/.config/omarchy/hooks/pre-refresh-pacman.d/keep-ignorepkg`, not in
+  `/etc/pacman.d/hooks/`. It currently re-adds only the stock kernel trio.
+- **The update reorders `/etc/pacman.conf`** (omarchy repo first, migration
+  `1791403252`) but preserves the `[options]` section, so `IgnorePkg` for the
+  stock kernel survives.
 
-Net effect if done naively: next boot lands on linux-omarchy 7.2.5
-**unpatched** - internal keyboard/trackpad dead. Mitigations already present:
-the migration leaves the old kernel installed, the Limine menu keeps old
-entries, a Snapper snapshot is taken before the update, and the LUKS cmdline
-is preserved.
+### Migration risk: home-manager symlinks
 
-### Why port the patches instead of fearing them
+A 4.0.0 -> 4.5.0 jump runs ~50 migrations. The HM links are
+`mkOutOfStoreSymlink` targets that resolve through the nix store to the
+**writable repo files**, so migrations can write into the repo:
 
-- The patches are small and target stable code:
-  - `0001-spi-pxa2xx-macbookpro12-1-pio.patch`: DMI match
-    (`MacBookPro12,1`) in `drivers/spi/spi-pxa2xx-pci.c` forces
-    `enable_dma = 0` (Apple's firmware holds the DMA block in reset on this
-    model; the exact antagonist is the `dw_dmac_pci` DMA device).
-  - `0002-spi-pxa2xx-lpss-s3-resume.patch`: LPSS private-reset fix in
-    `drivers/spi/spi-pxa2xx.c` so the controller survives S3 resume.
-- Both drivers are unchanged in 7.2.x as far as the driver architecture goes;
-  expect context drift at most (`patch` fuzz or small rebases).
-- Fallback exists at every step: old patched stock kernel stays bootable
-  from the Limine menu.
+- `1784401744` uses `sed -i` on `~/.config/tmux/tmux.conf`; this may replace
+  the HM symlink with a regular file.
+- `1781587663` appends to `tmux.conf` and writes into `~/.config/nvim/`
+  (HM-linked to the repo).
+- `1781485962` touches `hypr/input.lua` and `bindings.lua`, but it is
+  SHA-guarded; our custom files do not match the stock hashes, so it leaves
+  them alone.
 
-### Unknown worth testing cheaply before porting
-
-v4.0.4's release notes claim the new kernel fixes "unresponsive touchpads"
-on affected machines. It is *possible* 7.2.5 fixes the MBP12,1 SPI/DMA issue
-upstream (upstream "disable DMA for Apple MacBook" series was in review on
-linux-spi as of 2026-07 - see the kernel-patch doc). If it did, we could
-eventually drop the local patch loop entirely. Testing costs one boot.
+Mitigation: after the update, inspect `git -C ~/omarchy-setup status`, then
+run `./rebuild.sh` to reassert every HM link (`force = true` clobbers any
+regular file a migration left behind). Nothing here can corrupt the nix store.
 
 ## Execution plan
 
-Do this in one sitting; the machine should be on AC power and all work
-saved. Expect a 30-60+ min kernel build on the i5 (2 cores).
+Do this in one sitting; AC power, heavy apps closed (the kernel build needs
+RAM), and a USB keyboard nearby as cheap insurance. Expect 1-2h for the build
+on this 4-core i5.
 
-### Phase 0: Pre-flight (before any update)
+### Phase 0: Pre-flight
 
-1. Confirm state matches "situation at time of writing":
-   `omarchy version`, `pacman -Q linux linux-headers`, `grep IgnorePkg
-   /etc/pacman.conf`, `cat /etc/default/limine`.
-2. Record the current backup story: `omarchy snapshot` (the update also
-   takes one, but an explicit pre-update snapshot costs nothing).
-3. Have an external USB keyboard plugged in for the whole session (cheap
-   insurance; the stock kernel entry also survives, but don't gamble).
-4. Verify the current patched kernel is what's running:
-   `uname -r` == `pacman -Q linux | cut -d' ' -f2` version (7.1.10).
+1. Record the state:
+   `omarchy version`; `uname -r`;
+   `pacman -Q linux linux-headers linux-docs`;
+   `grep -n IgnorePkg /etc/pacman.conf`; `cat /etc/default/limine`.
+2. Snapshot: `omarchy-snapshot create` (the update also takes one, but an
+   explicit pre-update snapshot costs nothing).
+3. Confirm the running kernel is the patched one: `uname -r` ends in `.1`.
 
-### Phase 1: The update itself
+### Phase 1: Repo prep (done in the repo)
 
-1. Run `omarchy update` (or via the omarchy-settings app: Update > Omarchy).
-   Let it upgrade to 4.0.4 and run all migrations. Expect it to demand a
-   reboot at the end - **do not reboot yet.**
-2. Verify the migration did its thing:
-   - `pacman -Q linux linux-omarchy linux-omarchy-headers`
-     (both kernels present)
-   - `grep BOOT_ORDER /etc/default/limine` (now points at linux-omarchy)
-3. Do NOT reboot until Phase 2 is done (or unpatched 7.2.5 is deliberately
-   being tested per Phase 2a).
+New `build/rebuild-omarchy-patch.sh` mirrors the stock loop but clones
+`omacom-io/omarchy-pkgs`, inserts both patches into `source=()`, bumps
+`pkgrel` (`2` -> `2.1`), imports keys, drops the `linux-omarchy-nvidia-open`
+split package (no NVIDIA GPU, and its `nvidia-utils` dependency would
+otherwise be pulled in by `makepkg -s`), and installs only `linux-omarchy` +
+`linux-omarchy-headers`. `build/setup-patch.sh --omarchy` stages it into
+`~/build/linux-omarchy/`.
 
-### Phase 2a (optional test): Does 7.2.5 fix the SPI issue upstream?
+### Phase 2: The update
 
-1. Reboot into linux-omarchy **unpatched**.
-2. Watch the internal keyboard at the LUKS prompt/login: `arm
-   /dev/input/by-path/*spi*` or just press keys on the internal keyboard.
-3. Outcome A - works: upstream fixed it. Skip the port; just note it in
-   the kernel-patch doc and consider eventually removing the patch loop.
-4. Outcome B - dead keyboard (expected, if history repeats): reboot, pick
-   the stock `linux` entry in the Limine menu, proceed to Phase 2b.
+1. Run `omarchy update` (never raw `pacman -Syu`; the ALPM guard blocks it).
+   It upgrades to 4.5.0-3, runs the migrations, installs unpatched
+   `linux-omarchy` 7.2.15-1, and rewrites `BOOT_ORDER`. **Do not reboot.**
+2. Verify:
+   - `pacman -Q omarchy linux-omarchy linux-omarchy-headers`
+   - `grep BOOT_ORDER /etc/default/limine`
+   - the LUKS `cryptdevice` line is intact
+   - `git -C ~/omarchy-setup status` (migration writes through HM links)
+3. If a migration failed, read `/tmp/omarchy-update.log`, fix the cause, and
+   rerun `omarchy-migrate` before proceeding.
 
-### Phase 2b: Port the patches to linux-omarchy
+### Phase 3: Port and install the patched kernel
 
-1. Fetch the PKGBUILD source:
-   ```
-   git clone --depth 1 https://github.com/omacom-io/omarchy-pkgs
-   cp -r omarchy-pkgs/pkgbuilds/linux-omarchy ~/build/linux-omarchy
-   ```
-   (Keep `~/build/linux` intact until the new stack is proven.)
-2. Copy both current patches (`~/build/linux/0001-*.patch`,
-   `0002-*.patch`) into the new dir and add them to `source=()` +
-   `prepare()`, mirroring what `rebuild-patch.sh` does today. Do NOT
-   replicate `sed`-style PKGBUILD surgery by hand every time - write
-   `~/build/linux-omarchy/rebuild-omarchy-patch.sh` as a port of
-   `~/build/linux/rebuild-patch.sh` (same skeleton: reset worktree, copy
-   patches, insert into PKGBUILD, bump `pkgrel` to `X.1`, `updpkgsums`,
-   `makepkg`, `pacman -U`). Differences to expect vs the Arch PKGBUILD:
-   - Different PGP keys for the omarchy kernel's extra patch components -
-     reuse the key-import loop unchanged.
-   - No `.arch1` suffix in pkgver; `pkgrel=3` (or 6 on master) → bump to
-     `3.1` style.
-   - Omarchy's patch-set file list in `source=()` is longer; insert our
-     two lines at the same point in the array.
-3. Build + install: `MAKEFLAGS=-j$(nproc) makepkg -s && sudo pacman -U linux-omarchy-*.pkg.tar.zst`
-   Glob covers `linux-omarchy`, `linux-omarchy-headers` (nothing else is
-   generated by this PKGBUILD - `!debug`, no docs package).
-4. Rebuild the boot entry: `sudo limine-mkinitcpio linux-omarchy`.
-5. Sanity-check `sudo limine-entry-tool --tree` shows linux-omarchy with
-   the new pkgrel.
+1. `./build/setup-patch.sh --omarchy`
+2. `~/build/linux-omarchy/rebuild-omarchy-patch.sh`
+3. The script ends with `sudo limine-mkinitcpio linux-omarchy`; confirm with
+   `sudo limine-entry-tool --tree` that the kernel entry shows the new
+   pkgrel.
 
-### Phase 3: Boot and verify
+Do **not** boot the unpatched kernel to test it. Source inspection already
+proved 7.2.15 has no fix, and an unpatched boot only produces a dead internal
+keyboard at the LUKS prompt.
 
-1. Reboot. If 2a was skipped: first boot goes straight to the now-patched
-   linux-omarchy (BOOT_ORDER already points at it).
-2. Verify: internal keyboard types at LUKS and login; trackpad responds;
-   then suspend-to-RAM (S3) once and resurfacing restores both (validates
-   the 0002 patch port).
-3. Confirm these still hold for the system layer:
-   - `sudo systemctl status ac-stay-awake waynergy`
-   - keyboard backlight stepping (`actkbd`) and brightness keys
-   - Omarchy themes/migrations healthy: `hyprctl configerrors` clean.
+### Phase 4: Boot and verify
 
-### Phase 4: Make it permanent
+1. Reboot straight into the patched `linux-omarchy`.
+2. Verify:
+   - `uname -r` shows the local pkgrel
+   - `journalctl -k -b | grep -i 'disabling DMA'` shows the quirk
+   - internal keyboard works at LUKS and login; trackpad responds
+   - one S3 suspend/resume restores both (validates 0002)
+   - `sudo systemctl status ac-stay-awake waynergy`; brightness/actkbd
+   - `hyprctl configerrors` clean
+3. Review `git -C ~/omarchy-setup status`, then `./rebuild.sh` to repair any
+   HM links the migrations disturbed. `rebuild.sh` runs `hyprctl reload`.
 
-1. Add `/etc/pacman.conf` IgnorePkg: append `linux-omarchy
-   linux-omarchy-headers` (keep the stock trio too until the old kernel is
-   finally retired - see note below weighing it).
-   Note: omarchy's updater ships a pacman.conf-protection hook
-   (`/etc/pacman.d/hooks/` keep-ignorepkg) - verify it still covers the
-   new entries (`grep -r ignorepkg /etc/pacman.d/hooks/`).
-2. Update the docs so future-me is not confused:
-   - [macbookpro12-1-keyboard-kernel-patch.md](macbookpro12-1-keyboard-kernel-patch.md):
-     retarget the whole story from Arch `linux` to `linux-omarchy` (new
-     upstream for patches: the omarchy tree; new bump cadence source).
-   - AGENTS.md "Patched kernel loop" section: swap `~/build/linux/rebuild-patch.sh`
-     for `~/build/linux-omarchy/rebuild-omarchy-patch.sh` and note the
-     version-bump cadence is now Omarchy's (monthly-ish, watch
-     `omarchy update` output for kernel bumps via `pacman -Qu linux-omarchy`).
-3. Once confident (a couple weeks of daily use): delete the stock linux
-   stack (`pacman -Rns linux linux-headers linux-docs`) and drop the legacy
-   IgnorePkg entries, AND fix BOOT_ORDER: after removing stock linux, the
-   `*, *fallback` slots in BOOT_ORDER only match linux-omarchy variants -
-   verify `limine-entry-tool --tree` still lists exactly what is expected.
-   If not confident, keep the stock stack IgnorePkg'd indefinitely - its
-   only cost is ~200MB of disk.
+### Phase 5: Make it permanent
 
-## Rollback story (kept simple on purpose)
+1. Add `linux-omarchy linux-omarchy-headers` to `IgnorePkg` and extend the
+   keep-ignorepkg hook. `build/omarchy-setup.sh` is updated for this; run it
+   when ready.
+2. Update `AGENTS.md`, `README.md`, and the kernel-patch doc to target
+   `linux-omarchy` (version-bump cadence is now Omarchy's).
+3. After a couple weeks of daily use: optionally remove the stock kernel stack
+   (`pacman -Rns linux linux-headers linux-docs`), drop the legacy IgnorePkg
+   entries, and re-check `limine-entry-tool --tree` because the `*, *fallback`
+   slots then only match linux-omarchy variants.
 
-- BOOT_ORDER is one line in `/etc/default/limine`; the Limine menu itself
-  retains a linux-omarchy and a stock-linux entry for as long as both are
-  installed.
-- Unpatched 7.2.5 boots (keyboard dead over it): at the Limine menu pick
-  the stock kernel; keyboard works there.
-- Patched linux-omarchy boots but S3-resume regresses after upstream
-  changes: re-apply `0002` rebased against the newer tree (same as today's
-  drift-rebase dance), or fall back to the stock kernel entry that day.
-- Catestrophic: `limine-snapper-sync` snapshot from before the update is
-  bootable from the Limine menu (Snapshots entry).
+## Rollback story
+
+- The Limine menu keeps the stock patched `linux` 7.1.10 entry for as long as
+  it is installed; select it if the new kernel misbehaves.
+- Unpatched 7.2.15 is never booted in this plan.
+- If a patched linux-omarchy build boots but S3 resume regresses, rebase
+  `0002` against the newer tree or fall back to the stock kernel that day.
+- Catastrophic: the pre-update Snapper snapshot is bootable from the
+  `Snapshots` Limine entry.
