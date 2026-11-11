@@ -44,8 +44,9 @@ globally, use this priority order:
    package isn't in the Arch repos or AUR at all, or when it needs
    user-scope pinning (e.g. treehouse, uv - both lack Arch packages). Runs
    through `./rebuild.sh`. For npm-published CLIs the same tier is
-   reached via the pinned npm-global installs in
-   `config/skills/install-axi.sh` (e.g. lavish-axi), which live in
+   reached via the pinned npm-global installs in the vendored dotfiles
+   `vendor/dotfiles/home/skills/install-axi-family.sh` (e.g. lavish-axi;
+   bump in dotfiles, then `git subtree pull`), which live in
    `~/.npm-global/bin`.
 
 ## mise-managed user-scope tools (outside this tier order)

@@ -1,14 +1,1 @@
-# name: neovim
-vim .
----
-# name: zsh
-
----
-# name: zsh
-
----
-# name: lazygit
-lazygit
----
-# name: opencode
-opencode
+../../../vendor/dotfiles/home/tmux-scripts/.default-tmux-sessionizer-config

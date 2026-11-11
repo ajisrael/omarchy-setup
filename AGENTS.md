@@ -12,7 +12,7 @@ plan), never evolve it. New work happens here.
 
 ## Commit messages
 
-Follow docs/COMMITS.md (canonical copy of the dotfiles convention):
+Follow vendor/dotfiles/home/instructions/COMMITS.md (the dotfiles convention):
 `<prefix><risk> - <message>` with the dash at position 5. Prefixes: f/r/b/t/d/c/a
 (feature, refactor, bugfix, test, docs, chore/config, automated); risk is
 lowercase = min, uppercase = medium, `!` = high, `!!` = critical. One prefix,
@@ -45,6 +45,34 @@ customizations on top. When integrating anything:
 Never run either on the user's behalf. Validate instead and tell the user
 the change is ready to apply.
 
+## vendor/dotfiles is a git subtree - never edit it here
+
+`vendor/dotfiles` is the user's macOS dotfiles repo (`ajisrael/dotfiles`,
+branch `main`), vendored with `git subtree --squash` as the single source of
+everything shared between the two machines: the tmux base config, the
+sessionizer family + `tmux-my-todos`, the global agent AGENTS.md and
+COMMITS.md, and the axi-family pins (`home/skills/install-axi-family.sh`).
+This repo links those files in place (`vendored` in home.nix, relative
+symlinks in `config/tmux/`); its Mac-only parts (flake, zsh, Homebrew, ...)
+are inert here.
+
+Never edit files under `vendor/` - a local edit forks the shared config and
+conflicts on the next pull. Make the change in dotfiles (keeping the Mac
+working; machine differences go through hook points like
+`~/.config/tmux-sessionizer/search-dirs` or `TMUX_MY_TODOS_DIR`, defaulting
+to the Mac's behaviour), push it, then:
+
+```sh
+git subtree pull --prefix vendor/dotfiles git@github.com:ajisrael/dotfiles.git main --squash
+```
+
+Its own nvim submodule pointer arrives as a gitlink, registered in
+`.gitmodules` with `update = none` so it is never checked out (this box's
+nvim is `config/nvim`); without that entry `git submodule status` fails.
+Lint findings in vendored scripts are fixed upstream - verify.sh's
+shellcheck gate skips `vendor/`. Commits in dotfiles use the GitHub noreply
+author email (set in that clone's local config) - the repo is public.
+
 ## Working on tmux configurations
 
 Always test changes against a separate tmux server/socket so as not to
@@ -61,10 +89,12 @@ socket limit ("File name too long").
 
 Layout: `config/tmux/tmux.conf` sources `tmux.base.conf` (resolved next to
 itself via `#{d:current_file}`, so HM links both into `~/.config/tmux/`),
-then layers this machine's overlay. `tmux.base.conf` is a VERBATIM copy of
-the user's dotfiles `home/tmux.conf` - never edit it here; change dotfiles
-and re-copy (verify.sh warns on drift; Phase V replaces it with the vendored
-file). The overlay may only carry what this machine needs differently:
+then layers this machine's overlay. `tmux.base.conf` is a repo symlink to
+the vendored `vendor/dotfiles/home/tmux.conf` (see above). Likewise
+`config/tmux/tmux-scripts/` holds relative symlinks to the vendored
+sessionizer family plus the local-only `tmux-my-notes` - it stays the one
+PATH entry, so running tmux servers keep resolving the scripts across
+changes. The overlay may only carry what this machine needs differently:
 theming (named ANSI colours for every hex option the base sets - hex
 freezes the bar against `omarchy theme set`; RGB + `focus-events` for nvim's
 theme reload), the Wayland clipboard, and repo-only bindings. Omarchy's own
@@ -105,9 +135,10 @@ HM stays user-scope only and must not expand into desktop-config territory:
   `.ssh/config`, `.config/git/ignore`, `.config/tmux/tmux.conf`,
   opencode JSONs, agent skills (config/skills/, linked into
   `~/.agents/skills/` + `~/.claude/skills/`), the global agent context
-  (config/agents/AGENTS.md as `~/.config/opencode/AGENTS.md`, plus
+  (vendored dotfiles AGENTS.md as `~/.config/opencode/AGENTS.md`, plus
   instructions into `~/.agents/instructions/`), the npm-global prefix that
-  holds pinned axi-family CLIs (see config/skills/install-axi.sh),
+  holds pinned axi-family CLIs (vendored install-axi-family.sh, generating
+  SKILL.md into config/skills/),
   `home.sessionPath` (tmux-scripts, npm-global bin), packages not in
   Arch repos (treehouse, uv), and the AC stay-awake watcher
   (`config/bin/ac-stay-awake` -> `~/.local/bin/`, `ac-stay-awake.service`

@@ -97,6 +97,11 @@ in
   home.file = let
     link = path:
       config.lib.file.mkOutOfStoreSymlink "${repo}/config/${path}";
+    # Portable files shared with the macOS dotfiles repo, vendored by
+    # `git subtree` at vendor/dotfiles (never edited here - change dotfiles
+    # and `git subtree pull`; see AGENTS.md).
+    vendored = path:
+      config.lib.file.mkOutOfStoreSymlink "${repo}/vendor/dotfiles/home/${path}";
   in {
     ".ssh/config".force = true; # programs.ssh generates it
     ".bashrc" = {
@@ -104,13 +109,18 @@ in
       force = true; # composed over omarchy's env-bootstrap + rc; clobbers the seeded copy
     };
     # Composed: sources tmux.base.conf (the user's dotfiles tmux.conf,
-    # verbatim) then layers this machine's theming/clipboard overlay. The base
+    # vendored) then layers this machine's theming/clipboard overlay. The base
     # is resolved next to the link (#{d:current_file}), so it needs its own.
     ".config/tmux/tmux.conf" = {
       source = link "tmux/tmux.conf";
       force = true;
     };
+    # config/tmux/tmux.base.conf is a repo symlink to the vendored dotfiles
+    # home/tmux.conf, so the overlay also loads straight from the repo.
     ".config/tmux/tmux.base.conf".source = link "tmux/tmux.base.conf";
+    # This box's project search list for the vendored tmux-sessionizer
+    # (without it the script falls back to the Mac's list).
+    ".config/tmux-sessionizer/search-dirs".source = link "tmux-sessionizer/search-dirs";
     # nvim is the user's kickstart.nvim fork, a git submodule at config/nvim
     # (shared with the macOS dotfiles repo), linked as a whole directory so
     # live edits apply instantly. force clobbers an omarchy-nvim-seeded
@@ -208,14 +218,15 @@ in
     ".claude/skills/tasks-axi/SKILL.md".source = link "skills/tasks-axi/SKILL.md";
     ".agents/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
     ".claude/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
-    # Global agent context (port of dotfiles' home/AGENTS.md + instructions):
-    # one canonical file each, symlinked to the harness locations. Unlike the
-    # dotfiles repo this only wires opencode (no claude/codex).
+    # Global agent context: the vendored dotfiles home/AGENTS.md and
+    # COMMITS.md (shared with the Mac), plus this machine's own
+    # INSTALLATIONS.md. Unlike the dotfiles repo this only wires opencode
+    # (no claude/codex) until plan Phase D.
     # ~/.config/opencode/AGENTS.md is opencode's global agent file; the
     # ~/.agents/instructions/ docs are referenced from it and from AGENTS.md.
-    ".config/opencode/AGENTS.md".source = link "agents/AGENTS.md";
+    ".config/opencode/AGENTS.md".source = vendored "AGENTS.md";
     ".agents/instructions/INSTALLATIONS.md".source = link "agents/instructions/INSTALLATIONS.md";
-    ".agents/instructions/COMMITS.md".source = config.lib.file.mkOutOfStoreSymlink "${repo}/docs/COMMITS.md";
+    ".agents/instructions/COMMITS.md".source = vendored "instructions/COMMITS.md";
     # Waynergy, the Wayland synergy client: only config.ini is linked; the
     # tls/hash dir (server cert pins) stays unmanaged runtime state next to it.
     # The binary itself is AUR-only (yay, system layer) - wlr backend injects
@@ -229,16 +240,19 @@ in
   # exact, reviewed npm version and install them globally, instead of letting
   # their own documented `npx -y <pkg>` skill instructions re-fetch unpinned
   # from the npm registry on every agent invocation. Bumping a version is a
-  # deliberate, reviewed edit to config/skills/install-axi.sh (kept as a
-  # plain shell script, not inlined here, so it can be run and debugged
-  # directly - `bash config/skills/install-axi.sh <npm> <jq> config/skills` -
+  # deliberate, reviewed edit to the vendored dotfiles
+  # home/skills/install-axi-family.sh (shared with the Mac - bump it in
+  # dotfiles and `git subtree pull`). It writes each SKILL.md into THIS
+  # repo's config/skills (its third argument), so the vendored tree is never
+  # modified. Run it directly to debug - `bash
+  # vendor/dotfiles/home/skills/install-axi-family.sh <npm> <jq> config/skills` -
   # without going through a full rebuild switch). Idempotent: only reinstalls
   # when the installed version doesn't match the pin. Also regenerates each
   # package's local skills/<name>/SKILL.md from its own shipped copy on every
   # run, and home.file above links it into the harness skill dirs.
   home.activation.installAxi = config.lib.dag.entryAfter [ "writeBoundary" ] ''
     export NPM_CONFIG_PREFIX="${npmGlobalPrefix}"
-    $DRY_RUN_CMD ${pkgs.bash}/bin/bash "${repo}/config/skills/install-axi.sh" \
+    $DRY_RUN_CMD ${pkgs.bash}/bin/bash "${repo}/vendor/dotfiles/home/skills/install-axi-family.sh" \
       "${pkgs.nodejs}/bin/npm" "${pkgs.jq}/bin/jq" "${repo}/config/skills"
   '';
 

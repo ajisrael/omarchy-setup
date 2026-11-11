@@ -1,0 +1,10 @@
+# tmux-sessionizer search list for archeus (HM-linked to
+# ~/.config/tmux-sessionizer/search-dirs; read by the vendored dotfiles
+# tmux-sessionizer, which falls back to the Mac list without this file).
+# "<dir>/*" offers each subdirectory of <dir>; a plain "<dir>" offers itself.
+~/firstmate/projects/*
+~/data-annotation/*
+~/learning/*
+~/code/*
+~/omarchy-setup
+~/firstmate

@@ -27,8 +27,10 @@ setup; do not evolve it. The migration story that led here is in
 | `config/hypr/input.lua` | Personal input stub: natural scroll, tap-to-click off. HM-linked to `~/.config/hypr/input.lua`; everything else under hypr/ stays Omarchy's. |
 | `config/hypr/monitors.lua` | eDP-1 scale 1.6 (GDK_SCALE 2). HM-linked to `~/.config/hypr/monitors.lua`. |
 | `config/nvim/` | Submodule: the user's kickstart.nvim fork (shared with dotfiles). Omarchy theme pipeline + Linux clipboard are guarded inside the fork. |
-| `config/tmux/tmux.conf`, `tmux.base.conf` | The user's dotfiles tmux.conf (verbatim base) + this machine's overlay: theme-following named colours, Wayland clipboard, `prefix T` notes. |
-| `config/tmux/tmux-scripts/` | Sessionizer family (f sessionizer, todos, treehouse pool). |
+| `vendor/dotfiles/` | The user's macOS dotfiles repo, vendored with `git subtree` (never edited here). Source of the shared tmux base, sessionizer family, global agent AGENTS.md/COMMITS.md and axi-family pins. |
+| `config/tmux/tmux.conf`, `tmux.base.conf` | The vendored dotfiles tmux.conf (base, via symlink) + this machine's overlay: theme-following named colours, Wayland clipboard, `~/.todos`, `prefix T` notes. |
+| `config/tmux/tmux-scripts/` | Symlinks to the vendored sessionizer family (f sessionizer, todos, treehouse pool) + local `tmux-my-notes`. |
+| `config/tmux-sessionizer/search-dirs` | This box's project search list for the sessionizer. |
 | `config/bash/bashrc-personal` | Shell fragments sourced by `~/.bashrc`. |
 | `flake.nix` / `home.nix` | home-manager, user scope only (pending Phase 4.3 slim-down). |
 | `docs/macbookpro12-1-keyboard-*.md` | The full keyboard-fix saga: SPI DMA quirk, kernel patches, S3 resume, backlight. |

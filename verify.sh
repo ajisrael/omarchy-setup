@@ -73,7 +73,7 @@ if [ -d "$mise_installs" ] && [ -d "$HOME/.nix-profile/bin" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-section "Pinned npm globals (~/.npm-global, config/skills/install-axi.sh)"
+section "Pinned npm globals (~/.npm-global, vendored install-axi-family.sh)"
 
 npm_prefix="$HOME/.npm-global"
 if command -v npm >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
@@ -91,7 +91,7 @@ if command -v npm >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
 		fi
 		skill_file="$DIR/config/skills/$skill/SKILL.md"
 		[ -s "$skill_file" ] || fail "$skill_file missing or empty"
-	done < <(grep -E '^installAxiPkg ' "$DIR/config/skills/install-axi.sh")
+	done < <(grep -E '^installAxiPkg ' "$DIR/vendor/dotfiles/home/skills/install-axi-family.sh")
 else
 	fail "npm/jq not on PATH, skipping pinned npm checks"
 fi
@@ -99,8 +99,9 @@ fi
 # ---------------------------------------------------------------------------
 section "home-manager links (parsed from home.nix)"
 
-# Every `link "<path>"` / `${repo}/<path>` entry in home.nix's home.file must
-# resolve (through HM's store hop) back into this repo. Parsed live from
+# Every `link "<path>"` / `vendored "<path>"` / `${repo}/<path>` entry in
+# home.nix's home.file must resolve (through HM's store hop) back into this
+# repo, to the same file the repo path itself resolves to. Parsed live from
 # home.nix so a new link never needs an edit here.
 # Only the `home.file = ... {` block (closed by a two-space `};`), and only
 # keys that are $HOME-relative paths, so sessionPath/activation strings
@@ -112,7 +113,8 @@ link_pairs="$(awk '
 	match($0, /^[[:space:]]*"([^"$\/][^"]*)"/, k) { key = k[1] }
 	key == "" { next }
 	match($0, /\$\{repo\}\/([^"]+)"/, r) { print key "\t" r[1]; key = ""; next }
-	match($0, /(^|[^[:alnum:]])link "([^"]+)"/, l) { print key "\tconfig/" l[2]; key = "" }
+	match($0, /(^|[^[:alnum:]])link "([^"]+)"/, l) { print key "\tconfig/" l[2]; key = ""; next }
+	match($0, /(^|[^[:alnum:]])vendored "([^"]+)"/, v) { print key "\tvendor/dotfiles/home/" v[2]; key = "" }
 ' "$DIR/home.nix")"
 if [ -z "$link_pairs" ]; then
 	fail "parsed no home.file links from home.nix - parser out of date?"
@@ -120,7 +122,7 @@ fi
 while IFS=$'\t' read -r rel target; do
 	[ -n "$rel" ] || continue
 	path="$HOME/$rel"
-	expected="$DIR/$target"
+	expected="$(readlink -f "$DIR/$target")"
 	if [ ! -L "$path" ]; then
 		if [ -e "$path" ]; then fail "~/$rel exists but is not an HM link"; else fail "~/$rel missing - run ./rebuild.sh"; fi
 		continue
@@ -138,6 +140,9 @@ done <<<"$link_pairs"
 while read -r status_line; do
 	[ -n "$status_line" ] || continue
 	flag="${status_line:0:1}"; sub_path="$(awk '{print $2}' <<<"${status_line:1}")"
+	# update = none: a gitlink deliberately never checked out here (the
+	# vendored dotfiles tree's own nvim pointer - config/nvim is the real one).
+	[ "$(git -C "$DIR" config -f .gitmodules --get "submodule.$sub_path.update" 2>/dev/null)" = none ] && continue
 	case "$flag" in
 		-) fail "submodule $sub_path not initialized - git submodule update --init" ;;
 		+) warn "submodule $sub_path checked out at a different commit than pinned - commit the pointer or 'git submodule update'" ;;
@@ -272,16 +277,14 @@ fi
 section "tmux"
 
 tmux_conf="$DIR/config/tmux/tmux.conf"
-# tmux.base.conf must stay a verbatim copy of the user's dotfiles tmux.conf
-# (until Phase V vendors it); drift means one side was edited alone.
-dotfiles_tmux="$HOME/dotfiles/home/tmux.conf"
-if [ -f "$dotfiles_tmux" ]; then
-	if cmp -s "$DIR/config/tmux/tmux.base.conf" "$dotfiles_tmux"; then
-		pass "tmux.base.conf matches dotfiles' home/tmux.conf"
-	else
-		warn "tmux.base.conf differs from $dotfiles_tmux - re-copy it (never edit the base here)"
+# The base config and the sessionizer family are symlinks into the vendored
+# dotfiles tree; every one must resolve.
+for f in "$DIR/config/tmux/tmux.base.conf" "$DIR"/config/tmux/tmux-scripts/* "$DIR"/config/tmux/tmux-scripts/.default-tmux-sessionizer-config; do
+	if [ -L "$f" ] && [ ! -e "$f" ]; then
+		fail "${f#"$DIR"/} is a dangling symlink - vendored file moved? check vendor/dotfiles"
 	fi
-fi
+done
+pass "tmux base + sessionizer symlinks resolve into vendor/dotfiles"
 sock="$scratch/tmux.sock" # inside scratch: removed with it on exit
 # Start bare, then source-file: a detached start with -f swallows config
 # errors (parsing just stops at the bad line), source-file reports them.
@@ -309,12 +312,26 @@ else
 	fail "tmux failed to start with $tmux_conf: $(cat "$scratch/tmux-err")"
 fi
 
-# Sessionizer layout: lay a fixture config out with the real lib on a
-# throwaway server whose panes run `cat` (typed commands are echoed, never
-# run) and compare the windows it produced.
+# Sessionizer hand-off (regression from dotfiles: "open terminal failed: not
+# a terminal" when attach ran from a keybinding with no TTY). Both scripts
+# must pick attach vs switch from client presence, not $TMUX alone.
+for s in tmux-sessionizer tmux-sessionizer-treehouse; do
+	if grep -q 'list-clients' "$DIR/config/tmux/tmux-scripts/$s"; then
+		pass "$s gates attach on client presence (list-clients)"
+	else
+		fail "$s does not consult 'tmux list-clients' - may attach without a TTY"
+	fi
+done
+
+# Sessionizer layout (ported from dotfiles' verify.sh): lay a fixture config
+# out with the real lib on a throwaway server whose panes run `cat` (typed
+# commands are echoed, never run) and compare windows, '# pane:' splits,
+# sizes, dirs and titles with the expected layout.
 lib="$DIR/config/tmux/tmux-scripts/tmux-sessionizer-lib.sh"
-mkdir -p "$scratch/project"
-printf '%s\n' '# name: one' 'echo a' '---' '# name: two' 'echo b' >"$scratch/project/.tmux-sessionizer-config"
+mkdir -p "$scratch/project/sub"
+printf '%s\n' '# name: one' 'echo a' '---' '# name: two' '# pane: title=main' 'echo b' \
+	'# pane: right 25% dir=sub title=side' 'echo c' '# pane: below' 'echo d' \
+	>"$scratch/project/.tmux-sessionizer-config"
 printf '%s\n' 'set -g default-command cat' 'set -g base-index 1' >"$scratch/tmux.conf"
 layout="$(
 	export TMUX_TMPDIR="$scratch"
@@ -323,11 +340,17 @@ layout="$(
 	# shellcheck disable=SC1090
 	source "$lib"
 	apply_session_config layout "$scratch/project" >/dev/null 2>&1
-	tmux list-windows -t layout -F '#{window_index} #{window_name}'
+	tmux list-windows -t layout -F 'window #{window_index} #{window_name} panes=#{window_panes}'
+	tmux list-panes -t layout:2 -F 'pane #{pane_width} #{b:pane_current_path} title=#{pane_title} active=#{pane_active}'
 	tmux kill-server
 )"
-if [ "$layout" = $'1 one\n2 two' ]; then
-	pass "sessionizer lays out named windows from .tmux-sessionizer-config"
+expected_layout="window 1 one panes=1
+window 2 two panes=3
+pane 149 project title=main active=1
+pane 50 sub title=side active=0
+pane 50 project title= active=0"
+if [ "$layout" = "$expected_layout" ]; then
+	pass "sessionizer lays out windows, right/below splits, sizes, dirs and titles"
 else
 	fail "sessionizer layout differs - got: $(tr '\n' ';' <<<"$layout")"
 fi
@@ -349,7 +372,9 @@ section "Repo scripts (shellcheck)"
 if command -v shellcheck >/dev/null 2>&1; then
 	mapfile -t scripts < <(
 		cd "$DIR" && git ls-files | while read -r f; do
-			[ -f "$f" ] || continue
+			# Vendored dotfiles (and symlinks into it) are linted upstream.
+			[ -f "$f" ] && [ ! -L "$f" ] || continue
+			[[ $f == vendor/* ]] && continue
 			# Shebang scripts, plus sourced-only files marked with a
 			# `# shellcheck shell=bash` directive on their first line.
 			head -1 "$f" | grep -qE '^#!.*\b(ba)?sh\b|^# shellcheck shell=' && printf '%s\n' "$f"

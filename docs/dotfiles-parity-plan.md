@@ -1,6 +1,6 @@
 # Dotfiles Parity Plan - Shared Configs, zsh, and Agent Tooling
 
-Status: **in progress** (written 2026-11-11). Phases B, E3 and E2 done.
+Status: **in progress** (written 2026-11-11). Phases B, E3, E2 and V done.
 
 Goal: bring omarchy-setup up to the improvements `~/dotfiles` gained since
 this repo was scaffolded (2026-08-24), switch the interactive shell to
@@ -184,6 +184,18 @@ named colours). Step 11 is only worth revisiting if the Mac wants any of it.
     round-trip (status bar + pane palettes follow).
 
 ### Phase V: Vendor dotfiles
+
+**Done 2026-11-11** at dotfiles `b8375ae`, after four upstream commits
+(sessionizer search-dirs file, `TMUX_MY_TODOS_DIR`, the `pkill` rule in
+global AGENTS.md, axi skill wording). Wired by links, nothing copied:
+relative symlinks in `config/tmux/` (base + sessionizer family, keeping the
+single tmux-scripts PATH entry so live tmux servers survive), `vendored`
+HM links for AGENTS.md/COMMITS.md, and the vendored
+`install-axi-family.sh` as the pin source (it writes SKILL.md into local
+`config/skills`, so the vendor tree is never modified). The vendored nvim
+gitlink is registered `update = none`. Skills beyond the axi family (adr,
+worktree-cleanup, update-software, no-mistakes) and the ADR (step 17) are
+left to Phase C.
 
 14. `git subtree add --prefix vendor/dotfiles <dotfiles> master --squash`.
 15. Repoint HM links at vendored portable files: tmux-scripts (sessionizer
