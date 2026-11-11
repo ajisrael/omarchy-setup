@@ -3,7 +3,7 @@
   "model": "opencode-go/glm-5.3-flash",
   "default_agent": "build",
   "plugins": [
-    "file:///home/ajisrael/code/round-table/plugins/opencode/round-table.ts"
+    "/home/ajisrael/code/round-table/plugins/opencode/round-table"
   ],
   "permission": {
     "external_directory": {

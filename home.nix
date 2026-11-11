@@ -172,10 +172,6 @@ in
       source = link "opencode/opencode.json";
       force = true;
     };
-    ".config/opencode/tui.json" = {
-      source = link "opencode/tui.json";
-      force = true;
-    };
     # opencode toast plugin: desktop attention notifications through Omarchy's
     # notification daemon (permission asks, questions, errors, idle). Each
     # toast bakes an omarchy-exec click command -> omarchy-notification-jump

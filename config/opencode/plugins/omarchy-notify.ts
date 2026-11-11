@@ -216,31 +216,41 @@ export default {
 
     // v2 event stream: one subscription left running in the background for the
     // plugin's lifetime; the abort below is the cleanup function setup returns.
+    // v2 events carry their fields at the TOP LEVEL ({type, sessionID, ...});
+    // the v1 {properties: {...}} envelope is only kept as a fallback read.
     const controller = new AbortController();
+
     const onEvent = async (event: any) => {
-      const props = event.properties ?? {};
-      const sid = props.sessionID ?? props.info?.sessionID ?? "";
+      // v2 wire shape: {type, data, location, durable?}. data holds the
+      // payload fields (verified live 2026-11-11). The v1 properties envelope
+      // is kept as a defensive fallback.
+      const data = event.data ?? event.properties ?? {};
+      const sid = data.sessionID ?? data.info?.sessionID ?? "";
 
       switch (event.type) {
-        case "message.updated": {
-          const info = props.info ?? {};
-          if (info.role === "user") busy.add(info.sessionID);
+        // v1 "message.updated role=user" arming became the inbox admission.
+        case "session.inbox.enqueued": {
+          if (data.item?.type === "user") busy.add(sid);
           return;
         }
-        case "session.status": {
-          if (props.status?.type === "busy") last.clear();
+        // v1 "session.status busy" dedupe reset became the execution marker.
+        case "session.execution.started": {
+          last.clear();
           return;
         }
         case "permission.asked": {
           if (permCmd) {
             if (await paneIsVisible()) return;
             if (fresh(`${sid}:permission`)) return;
-            // The menu prompt carries the actual ask ("Bash git push",
-            // "Edit <path>", ...) - the toast body keeps the session title.
-            // Ask ids make Accept/Reject PUT a targeted reply instead of the
-            // id-less v1 URL.
-            const ask = String(props.title ?? "").split("\n")[0].slice(0, 60);
-            const permissionID = String(props.id ?? props.requestID ?? "");
+            // v2 ask: {id, sessionID, action, resources, ...}; v1 used title.
+            // The menu prompt carries the actual ask ("shell ls /tmp",
+            // "edit <path>", ...) - the toast body keeps the session title.
+            // Ask ids make Accept/Reject PUT a targeted reply.
+            const ask = [
+              String(data.action ?? data.title ?? "permission"),
+              ...(Array.isArray(data.resources) ? data.resources.map(String) : []),
+            ].join(" ").split("\n")[0].slice(0, 60);
+            const permissionID = String(data.id ?? data.requestID ?? "");
             const ids = sid && permissionID
               ? ` --session ${shellQuote(sid)} --permission ${shellQuote(permissionID)}`
               : "";
@@ -255,20 +265,32 @@ export default {
           await toast(sid, "permission", "Permission needed");
           return;
         }
-        case "question.asked":
-          await toast(sid, "question", "Question waiting");
+        case "form.created": {
+          // v2 renamed opencode questions to session forms.
+          const fid = data.form?.sessionID ?? sid;
+          await toast(fid, "question", "Question waiting");
           return;
-        case "session.error": {
-          if (props.error?.name === "MessageAbortedError") return; // user interrupt
+        }
+        case "session.execution.failed": {
+          const err = data.error ?? {};
+          if (err.name === "MessageAbortedError" || err.cause?.name === "MessageAbortedError") {
+            return; // user interrupt
+          }
           await toast(sid, "error", "Session error");
           return;
         }
-        case "permission.replied":
-        case "question.replied": {
+        case "permission.replied": {
           last.delete(`${sid}:permission`);
+          return;
+        }
+        case "form.replied":
+        case "form.cancelled": {
           last.delete(`${sid}:question`);
           return;
         }
+        // "agent idle after work": v1 session.idle became the execution end.
+        case "session.execution.succeeded":
+        case "session.execution.interrupted":
         case "session.idle": {
           if (!busy.has(sid)) return;
           busy.delete(sid);
