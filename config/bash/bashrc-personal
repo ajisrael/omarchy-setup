@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Personal shell fragments, composed onto Omarchy's bash defaults.
 # Sourced by ~/.bashrc after "$OMARCHY_PATH/default/bash/rc".
 

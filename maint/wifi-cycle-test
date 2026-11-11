@@ -27,7 +27,6 @@
 set -euo pipefail
 
 DURATION="${1:-30}"
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 echo "==> Setting an RTC wake alarm in ${DURATION}s and suspending (systemd-sleep hooks will run)..."
 sudo rtcwake -m no -s "$DURATION"

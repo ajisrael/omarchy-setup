@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for tmux-sessionizer and tmux-sessionizer-treehouse.
 # Sourced only - not meant to be run directly, and deliberately not
 # executable so it doesn't show up as a spurious PATH entry.
@@ -24,6 +25,7 @@ apply_session_config() {
 	# that vary per worktree). Globally gitignored.
 	local setup_script="$config_lookup_dir/setup-local-env.sh"
 	if [[ -x "$setup_script" ]]; then
+		# shellcheck disable=SC1090  # per-project path, not knowable here
 		source "$setup_script" "$dir" "$config_lookup_dir"
 	fi
 

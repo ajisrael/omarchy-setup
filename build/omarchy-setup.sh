@@ -17,6 +17,9 @@
 #                                       # write, and reports it MISSING below
 #                                       # that floor. The -bin variant is the
 #                                       # prebuilt release, no local build.
+#   omarchy pkg add shellcheck actionlint  # repo linters (extra); verify.sh
+#                                       # shellchecks every repo script and
+#                                       # FAILs on findings once installed
 #   ~/build/linux/rebuild-patch.sh      # builds+installs the patched kernel;
 #                                       # if already built but not installed,
 #                                       # this script installs the packages

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # ble.sh (Bash Line Editor) personal config - inline autosuggestions + syntax
 # highlighting (fish/zsh-style) for omarchy's bash. This is ble.sh's stock
 # config path (~/.config/blesh/init.sh), read by ble.sh itself when it loads -
