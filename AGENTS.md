@@ -73,6 +73,34 @@ Lint findings in vendored scripts are fixed upstream - verify.sh's
 shellcheck gate skips `vendor/`. Commits in dotfiles use the GitHub noreply
 author email (set in that clone's local config) - the repo is public.
 
+## zsh (login shell): shared zshrc + config/zsh/
+
+Interactive shells are zsh + oh-my-zsh + Powerlevel10k. `~/.zshrc` is the
+vendored dotfiles `home/zsh/zshrc` (it sources `personal.zsh` next to its
+real location); this machine plugs in through the hooks it sources:
+
+- `config/zsh/pre-omz.zsh` (`~/.config/zsh/pre-omz.zsh`, before oh-my-zsh):
+  oh-my-zsh is the AUR `oh-my-zsh-git` at `/usr/share/oh-my-zsh`, so
+  `ZSH_CUSTOM` is a user dir of HM symlinks into the packaged p10k theme
+  (AUR `zsh-theme-powerlevel10k`) and plugins (extra), the cache moves to
+  `~/.cache/oh-my-zsh`, and omz's self-updater is off (pacman updates it).
+- `config/zsh/omarchy.zsh` (`~/.config/zsh/local.zsh`, after): what
+  Omarchy's bash rc gives bash - `envs` (under sh emulation), mise/zoxide/fzf/
+  try init, Omarchy's `aliases` + `fns/*`, the `omarchy` completion via
+  bashcompinit - plus the opencode `.env` wrapper. Starship is NOT used.
+  Trap: an existing alias expands inside a function definition, so Omarchy's
+  `ga()` failed to parse under omz's `ga` alias; the overlay unaliases names
+  a file defines as functions before sourcing it. Keep that if adding files.
+- `config/zsh/p10k.zsh` (`~/.p10k.zsh`): sources the vendored `p10k.zsh`,
+  then remaps its fixed xterm-256 greys to ANSI 0-15 so the prompt follows
+  `omarchy theme set`. Never use 16-255 or hex colours in prompt config.
+
+`.bashrc` stays HM-managed: scripts and `bash -i` still use it, and both
+shells share env through `hm-session-vars.sh` (put new env in
+`home.sessionVariables`/`home.sessionPath`, not in either rc file).
+`./verify.sh` starts an interactive zsh under a pty in a clean env and FAILs
+on any startup output - run it after touching any of these files.
+
 ## Working on tmux configurations
 
 Always test changes against a separate tmux server/socket so as not to
@@ -131,7 +159,8 @@ HM stays user-scope only and must not expand into desktop-config territory:
   client's current view, so toasts only fire when the user is NOT looking at
   that window. Restart opencode to pick up plugin edits.
 
-- HM owns: `.bashrc` (composed over omarchy's env-bootstrap + rc),
+- HM owns: `.zshrc` + `.p10k.zsh` + `~/.config/zsh/` (see "zsh" below),
+  `.bashrc` (composed over omarchy's env-bootstrap + rc),
   `.ssh/config`, `.config/git/ignore`, `.config/tmux/tmux.conf`,
   opencode JSONs, agent skills (config/skills/, linked into
   `~/.agents/skills/` + `~/.claude/skills/`), the global agent context

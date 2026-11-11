@@ -1,6 +1,6 @@
 # Dotfiles Parity Plan - Shared Configs, zsh, and Agent Tooling
 
-Status: **in progress** (written 2026-11-11). Phases B, E3, E2 and V done.
+Status: **in progress** (written 2026-11-11). Phases B, E3, E2 and V done; E1 awaiting install + chsh.
 
 Goal: bring omarchy-setup up to the improvements `~/dotfiles` gained since
 this repo was scaffolded (2026-08-24), switch the interactive shell to
@@ -209,6 +209,16 @@ left to Phase C.
 17. ADR: record the subtree decision.
 
 ### Phase E1: zsh + oh-my-zsh + Powerlevel10k
+
+**Repo side done 2026-11-11** (dotfiles `c537173`: pre-omz/local hooks,
+relative personal.zsh, nvm/direnv guards; omarchy-setup `config/zsh/`).
+Tested before install in a throwaway HOME with nixpkgs' zsh/omz/p10k/plugins
+under a pty: clean startup, all tools, Omarchy functions. Found and fixed:
+omz's `ga` alias broke Omarchy's `ga()` worktree function. Packages are
+AUR `oh-my-zsh-git` + `zsh-theme-powerlevel10k` (not the out-of-date
+`-git`). Pending user steps: install packages, `./rebuild.sh`, `./verify.sh`
+zsh section green, `chsh -s /usr/bin/zsh`. Then drop ble.sh +
+`config/blesh` (kept until the switch is confirmed, for easy rollback).
 
 18. System layer: `omarchy pkg add zsh zsh-autosuggestions
     zsh-syntax-highlighting`; `yay` oh-my-zsh + powerlevel10k. `chsh -s

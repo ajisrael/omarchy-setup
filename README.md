@@ -31,7 +31,8 @@ setup; do not evolve it. The migration story that led here is in
 | `config/tmux/tmux.conf`, `tmux.base.conf` | The vendored dotfiles tmux.conf (base, via symlink) + this machine's overlay: theme-following named colours, Wayland clipboard, `~/.todos`, `prefix T` notes. |
 | `config/tmux/tmux-scripts/` | Symlinks to the vendored sessionizer family (f sessionizer, todos, treehouse pool) + local `tmux-my-notes`. |
 | `config/tmux-sessionizer/search-dirs` | This box's project search list for the sessionizer. |
-| `config/bash/bashrc-personal` | Shell fragments sourced by `~/.bashrc`. |
+| `config/zsh/` | zsh login shell over the vendored dotfiles zshrc: `pre-omz.zsh` (packaged oh-my-zsh/p10k), `omarchy.zsh` (Omarchy's bash rc for zsh), `p10k.zsh` (prompt on ANSI colours). |
+| `config/bash/bashrc-personal` | Shell fragments sourced by `~/.bashrc` (bash stays configured for scripts and `bash -i`). |
 | `flake.nix` / `home.nix` | home-manager, user scope only (pending Phase 4.3 slim-down). |
 | `docs/macbookpro12-1-keyboard-*.md` | The full keyboard-fix saga: SPI DMA quirk, kernel patches, S3 resume, backlight. |
 | `docs/omarchy-4.5.0-upgrade-plan.md` | Upgrade to Omarchy 4.5.0 incl. porting the kernel patch stack onto `linux-omarchy`. Executed 2026-11-05. |
