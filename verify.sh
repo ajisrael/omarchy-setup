@@ -124,7 +124,17 @@ while IFS=$'\t' read -r rel target; do
 	path="$HOME/$rel"
 	expected="$(readlink -f "$DIR/$target")"
 	if [ ! -L "$path" ]; then
-		if [ -e "$path" ]; then fail "~/$rel exists but is not an HM link"; else fail "~/$rel missing - run ./rebuild.sh"; fi
+		if [ ! -e "$path" ]; then
+			fail "~/$rel missing - run ./rebuild.sh"
+		elif cmp -s "$path" "$DIR/$target"; then
+			# home-manager's link step skips a plain file that is byte-identical
+			# to the new source, even with force = true - so it stays a copy
+			# until the repo file changes. Harmless now; live edits just won't
+			# reach it until the next rebuild after a change.
+			warn "~/$rel is a plain copy identical to $target (HM skips identical files) - 'rm' it and rebuild to link it now"
+		else
+			fail "~/$rel exists but is not an HM link (and differs from $target)"
+		fi
 		continue
 	fi
 	actual="$(readlink -f "$path")"
