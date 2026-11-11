@@ -55,11 +55,26 @@ tmux -L verify-$$ -f config/tmux/tmux.conf new-session -d   # then list-keys/sho
 tmux -L verify-$$ kill-server                               # ALWAYS clean up
 ```
 
+(`./verify.sh` does the same check end to end.) Keep socket paths short:
+`-S`/`TMUX_TMPDIR` under a deep scratch dir exceeds the 108-byte Unix
+socket limit ("File name too long").
+
+Layout: `config/tmux/tmux.conf` sources `tmux.base.conf` (resolved next to
+itself via `#{d:current_file}`, so HM links both into `~/.config/tmux/`),
+then layers this machine's overlay. `tmux.base.conf` is a VERBATIM copy of
+the user's dotfiles `home/tmux.conf` - never edit it here; change dotfiles
+and re-copy (verify.sh warns on drift; Phase V replaces it with the vendored
+file). The overlay may only carry what this machine needs differently:
+theming (named ANSI colours for every hex option the base sets - hex
+freezes the bar against `omarchy theme set`; RGB + `focus-events` for nvim's
+theme reload), the Wayland clipboard, and repo-only bindings. Omarchy's own
+tmux bindings are deliberately NOT kept.
+
 Note the grep trap: `tmux list-keys` shows ALL key tables; filter with
-`list-keys -T prefix`. After editing the repo copy, sync the live file
-(`~/.config/tmux/tmux.conf`) and reload with `tmux source-file`. Until
-Phase 4.3 puts HM's link in place there are TWO copies - keep them in sync;
-after Phase 4.3 the repo copy is authoritative via symlink.
+`list-keys -T prefix`. Both files are HM links into the repo, so edits are
+live: reload with `tmux source-file ~/.config/tmux/tmux.conf`. Sourcing
+never unsets options/bindings an older config set - only a server restart
+gives a clean slate (the user's call; agents never kill the server).
 
 ## home-manager scope boundary
 

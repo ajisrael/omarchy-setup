@@ -272,6 +272,16 @@ fi
 section "tmux"
 
 tmux_conf="$DIR/config/tmux/tmux.conf"
+# tmux.base.conf must stay a verbatim copy of the user's dotfiles tmux.conf
+# (until Phase V vendors it); drift means one side was edited alone.
+dotfiles_tmux="$HOME/dotfiles/home/tmux.conf"
+if [ -f "$dotfiles_tmux" ]; then
+	if cmp -s "$DIR/config/tmux/tmux.base.conf" "$dotfiles_tmux"; then
+		pass "tmux.base.conf matches dotfiles' home/tmux.conf"
+	else
+		warn "tmux.base.conf differs from $dotfiles_tmux - re-copy it (never edit the base here)"
+	fi
+fi
 sock="$scratch/tmux.sock" # inside scratch: removed with it on exit
 # Start bare, then source-file: a detached start with -f swallows config
 # errors (parsing just stops at the bad line), source-file reports them.

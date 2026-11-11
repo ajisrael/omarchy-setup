@@ -103,10 +103,14 @@ in
       source = link "bash/bashrc";
       force = true; # composed over omarchy's env-bootstrap + rc; clobbers the seeded copy
     };
+    # Composed: sources tmux.base.conf (the user's dotfiles tmux.conf,
+    # verbatim) then layers this machine's theming/clipboard overlay. The base
+    # is resolved next to the link (#{d:current_file}), so it needs its own.
     ".config/tmux/tmux.conf" = {
       source = link "tmux/tmux.conf";
-      force = true; # composed: omarchy default + personal section
+      force = true;
     };
+    ".config/tmux/tmux.base.conf".source = link "tmux/tmux.base.conf";
     # nvim is the user's kickstart.nvim fork, a git submodule at config/nvim
     # (shared with the macOS dotfiles repo), linked as a whole directory so
     # live edits apply instantly. force clobbers an omarchy-nvim-seeded

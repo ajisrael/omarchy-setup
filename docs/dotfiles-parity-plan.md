@@ -1,6 +1,6 @@
 # Dotfiles Parity Plan - Shared Configs, zsh, and Agent Tooling
 
-Status: **in progress** (written 2026-11-11). Phases B and E3 done.
+Status: **in progress** (written 2026-11-11). Phases B, E3 and E2 done.
 
 Goal: bring omarchy-setup up to the improvements `~/dotfiles` gained since
 this repo was scaffolded (2026-08-24), switch the interactive shell to
@@ -162,6 +162,15 @@ lazy.nvim spec this vim.pack config never reads). Mac: bump dotfiles'
     HM link unchanged. Verify `omarchy theme set` still live-reloads.
 
 ### Phase E2: The user's tmux config
+
+**Done 2026-11-11, without dotfiles changes.** Instead of making the shared
+file platform-aware upstream (step 11), this machine composes: its
+`tmux.conf` sources a verbatim copy of dotfiles' `home/tmux.conf`
+(`tmux.base.conf`) and overrides only what differs - named colours for every
+hex option, tmux-256color + RGB, `focus-events`, `set-clipboard on` + wl-copy
+`y`, `prefix T`. Verified on a throwaway server, including a live
+`omarchy-theme-set-tmux` run (window/cursor colours applied, bar stays on
+named colours). Step 11 is only worth revisiting if the Mac wants any of it.
 
 11. Upstream in dotfiles: split `home/tmux.conf` into a base + a sourced
     colours file (Tokyo Night hex stays the Mac's file); clipboard via
