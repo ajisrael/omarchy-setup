@@ -17,6 +17,14 @@
 #                                       # write, and reports it MISSING below
 #                                       # that floor. The -bin variant is the
 #                                       # prebuilt release, no local build.
+#   omarchy pkg add zsh zsh-autosuggestions zsh-syntax-highlighting
+#   yay -S oh-my-zsh-git zsh-theme-powerlevel10k
+#                                       # login shell stack: zsh + plugins
+#                                       # from extra, oh-my-zsh and p10k from
+#                                       # the AUR (not in the repos). HM links
+#                                       # the config (config/zsh/, vendored
+#                                       # zshrc). Then, once ./verify.sh's zsh
+#                                       # checks pass: chsh -s /usr/bin/zsh
 #   omarchy pkg add shellcheck actionlint  # repo linters (extra); verify.sh
 #                                       # shellchecks every repo script and
 #                                       # FAILs on findings once installed

@@ -90,7 +90,15 @@ in
   home.sessionPath = [
     "/home/ajisrael/omarchy-setup/config/tmux/tmux-scripts"
     "${npmGlobalPrefix}/bin"
+    # titan-tag: user-scope Flutter SDK (manual install, not packaged)
+    "${config.home.homeDirectory}/development/flutter/bin"
   ];
+  # Shared by bash and zsh through hm-session-vars.sh (both rc files source it).
+  home.sessionVariables = {
+    # titan-tag: user-scope Android SDK
+    ANDROID_SDK_ROOT = "${config.home.homeDirectory}/Android/Sdk";
+    ANDROID_HOME = "${config.home.homeDirectory}/Android/Sdk";
+  };
 
   # Live-editable configs: plain files in the repo, symlinked into $HOME.
   # Editing the file in place is instantly picked up - no re-switch needed.
@@ -153,6 +161,28 @@ in
     # init.sh is ble.sh's stock config path (~/.config/blesh/init.sh), loaded by
     # ble.sh itself at attach; wired from the tail of config/bash/bashrc-personal.
     ".config/blesh/init.sh".source = link "blesh/init.sh";
+    # zsh (login shell): the user's shared dotfiles zshrc + this machine's
+    # hooks it sources from ~/.config/zsh/ (pre-omz.zsh before oh-my-zsh,
+    # local.zsh after), and a p10k wrapper that maps the shared prompt onto
+    # ANSI colours. ~/.zshrc resolves its personal.zsh next to its real
+    # (vendored) location.
+    ".zshrc" = {
+      source = vendored "zsh/zshrc";
+      force = true;
+    };
+    ".p10k.zsh".source = link "zsh/p10k.zsh";
+    ".config/zsh/pre-omz.zsh".source = link "zsh/pre-omz.zsh";
+    ".config/zsh/local.zsh".source = link "zsh/omarchy.zsh";
+    # oh-my-zsh only loads custom themes/plugins from $ZSH_CUSTOM: point it
+    # at the pacman-owned copies (AUR zsh-theme-powerlevel10k, extra
+    # zsh-autosuggestions / zsh-syntax-highlighting). Dangling until those
+    # packages are installed (build/omarchy-setup.sh prerequisites).
+    ".local/share/oh-my-zsh-custom/themes/powerlevel10k".source =
+      config.lib.file.mkOutOfStoreSymlink "/usr/share/zsh-theme-powerlevel10k";
+    ".local/share/oh-my-zsh-custom/plugins/zsh-autosuggestions".source =
+      config.lib.file.mkOutOfStoreSymlink "/usr/share/zsh/plugins/zsh-autosuggestions";
+    ".local/share/oh-my-zsh-custom/plugins/zsh-syntax-highlighting".source =
+      config.lib.file.mkOutOfStoreSymlink "/usr/share/zsh/plugins/zsh-syntax-highlighting";
     # Lid sleep override: toggle script + the user unit it starts/stops
     # (systemd-inhibit handle-lid-switch). Needs the logind drop-in from
     # build/omarchy-setup.sh to have any effect. The unit is declarative and

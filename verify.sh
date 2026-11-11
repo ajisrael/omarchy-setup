@@ -44,9 +44,8 @@ done
 
 # Interactive shells must resolve the user-layer tools on their own, not just
 # this script's inherited PATH (agent harnesses snapshot a fresh shell).
-# (zsh joins this list when it becomes the login shell - plan phase E1.)
-# shellcheck disable=SC2043
-for sh in bash; do
+for sh in bash zsh; do
+	command -v "$sh" >/dev/null 2>&1 || continue
 	# shellcheck disable=SC2016  # $b expands in the child shell
 	missing="$(env -i HOME="$HOME" USER="$USER" TERM=dumb "$sh" -ic 'for b in tmux-sessionizer treehouse gh-axi lavish-axi; do command -v "$b" >/dev/null || printf "%s " "$b"; done' </dev/null 2>/dev/null)"
 	if [ -z "$missing" ]; then
@@ -363,6 +362,59 @@ if [ "$layout" = "$expected_layout" ]; then
 	pass "sessionizer lays out windows, right/below splits, sizes, dirs and titles"
 else
 	fail "sessionizer layout differs - got: $(tr '\n' ';' <<<"$layout")"
+fi
+
+# ---------------------------------------------------------------------------
+section "zsh (login shell: shared dotfiles zshrc + config/zsh/)"
+
+if ! command -v zsh >/dev/null 2>&1; then
+	warn "zsh not installed - see the build/omarchy-setup.sh prerequisites"
+else
+	custom="${XDG_DATA_HOME:-$HOME/.local/share}/oh-my-zsh-custom"
+	for d in themes/powerlevel10k plugins/zsh-autosuggestions plugins/zsh-syntax-highlighting; do
+		if [ -e "$custom/$d" ]; then
+			pass "\$ZSH_CUSTOM/$d -> $(readlink -f "$custom/$d")"
+		else
+			fail "\$ZSH_CUSTOM/$d missing or dangling - install its package (build/omarchy-setup.sh), then ./rebuild.sh"
+		fi
+	done
+	check "oh-my-zsh installed (/usr/share/oh-my-zsh)" "oh-my-zsh missing - yay -S oh-my-zsh-git" \
+		test -r /usr/share/oh-my-zsh/oh-my-zsh.sh
+
+	# A real interactive startup: clean env, under a pty (zle needs one), as
+	# a new terminal would start it. Anything printed besides the probe
+	# lines is startup noise or an error.
+	cat >"$scratch/probe.zsh" <<'PROBE'
+print -r -- "@@ p10k=$+functions[p10k] ga=$+functions[ga] zd=$+functions[zd] tdl=$+functions[tdl] opencode=$(whence -w opencode)"
+missing=(); for b in tmux-sessionizer treehouse gh-axi nvim mise zoxide eza claude opencode node direnv; do (( $+commands[$b] )) || missing+=$b; done
+print -r -- "@@ missing=${missing[*]}"
+PROBE
+	out="$(cd "$HOME" && env -i HOME="$HOME" USER="$USER" TERM=xterm-256color LANG="${LANG:-C.UTF-8}" PATH=/usr/local/bin:/usr/bin:/bin \
+		script -qec "zsh -i -c 'source $scratch/probe.zsh'" /dev/null 2>&1 | tr -d '\r')"
+	noise="$(grep -v '^@@ ' <<<"$out" | grep -v '^[[:space:]]*$')"
+	if [ -z "$noise" ]; then
+		pass "interactive zsh starts with no errors or stray output"
+	else
+		fail "interactive zsh startup printed: $(head -5 <<<"$noise" | tr '\n' ' ')"
+	fi
+	if grep -q '^@@ p10k=1 ga=1 zd=1 tdl=1 opencode=opencode: function' <<<"$out"; then
+		pass "zsh loads Powerlevel10k, Omarchy's aliases/functions and the opencode wrapper"
+	else
+		fail "zsh is missing pieces: $(grep '^@@ p10k' <<<"$out")"
+	fi
+	missing="$(sed -n 's/^@@ missing=//p' <<<"$out")"
+	if [ -z "$missing" ]; then
+		pass "zsh resolves sessionizer, treehouse, axi, mise and node tools"
+	else
+		fail "zsh cannot find: $missing"
+	fi
+
+	login_shell="$(getent passwd "$USER" | cut -d: -f7)"
+	if [ "${login_shell##*/}" = zsh ]; then
+		pass "login shell is zsh ($login_shell)"
+	else
+		warn "login shell is $login_shell - once the checks above pass: chsh -s /usr/bin/zsh"
+	fi
 fi
 
 # ---------------------------------------------------------------------------

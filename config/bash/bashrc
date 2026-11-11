@@ -30,7 +30,3 @@ source "$OMARCHY_PATH/default/bash/rc"
 if [[ -r "$HOME/omarchy-setup/config/bash/bashrc-personal" ]]; then
     source "$HOME/omarchy-setup/config/bash/bashrc-personal"
 fi
-# titan-tag: user-scope Flutter + Android SDK
-export PATH="$HOME/development/flutter/bin:$PATH"
-export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
-export ANDROID_HOME="$HOME/Android/Sdk"
