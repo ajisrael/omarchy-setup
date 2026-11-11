@@ -48,7 +48,7 @@ done
 # shellcheck disable=SC2043
 for sh in bash; do
 	# shellcheck disable=SC2016  # $b expands in the child shell
-	missing="$("$sh" -ic 'for b in tmux-sessionizer treehouse gh-axi lavish-axi; do command -v "$b" >/dev/null || printf "%s " "$b"; done' </dev/null 2>/dev/null)"
+	missing="$(env -i HOME="$HOME" USER="$USER" TERM=dumb "$sh" -ic 'for b in tmux-sessionizer treehouse gh-axi lavish-axi; do command -v "$b" >/dev/null || printf "%s " "$b"; done' </dev/null 2>/dev/null)"
 	if [ -z "$missing" ]; then
 		pass "fresh '$sh -i' resolves tmux-sessionizer, treehouse, axi bins"
 	else
@@ -135,7 +135,7 @@ done <<<"$link_pairs"
 
 hm_gens="$(find "$HOME/.local/state/nix/profiles" -maxdepth 1 -name 'home-manager-*-link' 2>/dev/null | wc -l)"
 if [ "$hm_gens" -gt 10 ]; then
-	warn "$hm_gens home-manager generations kept - prune old ones"
+	warn "$hm_gens home-manager generations kept - run ./prune.sh"
 else
 	pass "$hm_gens home-manager generations kept"
 fi
@@ -323,7 +323,10 @@ section "Repo scripts (shellcheck)"
 if command -v shellcheck >/dev/null 2>&1; then
 	mapfile -t scripts < <(
 		cd "$DIR" && git ls-files | while read -r f; do
-			[ -f "$f" ] && head -1 "$f" | grep -qE '^#!.*\b(ba)?sh\b' && printf '%s\n' "$f"
+			[ -f "$f" ] || continue
+			# Shebang scripts, plus sourced-only files marked with a
+			# `# shellcheck shell=bash` directive on their first line.
+			head -1 "$f" | grep -qE '^#!.*\b(ba)?sh\b|^# shellcheck shell=' && printf '%s\n' "$f"
 		done
 	)
 	if (cd "$DIR" && shellcheck -S warning "${scripts[@]}" >"$scratch/sc" 2>&1); then
@@ -332,7 +335,7 @@ if command -v shellcheck >/dev/null 2>&1; then
 		fail "shellcheck findings in: $(grep -oE '^In [^ ]+' "$scratch/sc" | sort -u | cut -c4- | tr '\n' ' ')"
 	fi
 else
-	warn "shellcheck not installed - 'omarchy pkg add shellcheck'"
+	warn "shellcheck not installed - 'omarchy pkg add shellcheck actionlint'"
 fi
 
 # ---------------------------------------------------------------------------

@@ -33,6 +33,7 @@ setup; do not evolve it. The migration story that led here is in
 | `docs/macbookpro12-1-keyboard-*.md` | The full keyboard-fix saga: SPI DMA quirk, kernel patches, S3 resume, backlight. |
 | `docs/omarchy-4.5.0-upgrade-plan.md` | Upgrade to Omarchy 4.5.0 incl. porting the kernel patch stack onto `linux-omarchy`. Executed 2026-11-05. |
 | `verify.sh` | Read-only post-apply smoke test for both layers (PATH, pins, HM links, `/etc` deploys vs repo, services, patched kernel, tmux + sessionizer). Run it in a new terminal after either apply script. |
+| `prune.sh` | Reclaims disk: old home-manager/nix-profile generations (keeps 10), nix GC, unused mise tool versions. Shows the plan and asks first; `--dry-run`, `--keep N`. |
 | `maint/` | Manual radio-recovery helpers: `bt-recover`, `wifi-recover` (the latter also runs automatically on resume via the system-sleep hook). |
 
 ## Two apply surfaces

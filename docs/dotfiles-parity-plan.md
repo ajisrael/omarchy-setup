@@ -1,6 +1,6 @@
 # Dotfiles Parity Plan - Shared Configs, zsh, and Agent Tooling
 
-Status: **planned** (written 2026-11-11). Nothing executed yet.
+Status: **in progress** (written 2026-11-11). Phase B done.
 
 Goal: bring omarchy-setup up to the improvements `~/dotfiles` gained since
 this repo was scaffolded (2026-08-24), switch the interactive shell to
@@ -117,6 +117,10 @@ Sessionizer, tmux binding, axi pin and AGENTS.md parity items are NOT
 hand-ported - they arrive with Phase V.
 
 ### Phase B: Safety net
+
+**Done 2026-11-11** (steps 4-7 committed; `omarchy pkg add shellcheck
+actionlint` is the user's step). Step 4 shipped without the zsh checks,
+which land with E1.
 
 4. `verify.sh` (Linux): port dotfiles' structure and checks, plus:
    - `hyprctl configerrors` empty;
