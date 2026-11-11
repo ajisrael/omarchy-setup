@@ -1,6 +1,6 @@
 ---
 name: gh-axi
-description: "Operate GitHub through the gh-axi CLI - issues, pull requests, stacked PRs, workflow runs, workflows, releases, repositories, labels, gists, Projects (v2), Actions secrets and variables, search, and raw API access. Use whenever a task touches GitHub: listing or filing issues, reviewing or merging PRs, managing stacked branches and PRs, checking CI runs, triggering workflows, cutting releases, managing Projects boards, managing Actions secrets/variables, or working with gists via `gist list`, `gist view`, `gist edit`, `gist rename`, `gist create`, `gist delete`, or `gist clone`."
+description: "Operate GitHub through the gh-axi CLI - issues, pull requests, discussions, stacked PRs, workflow runs, workflows, releases, repositories, labels, gists, Projects (v2), Actions secrets and variables, search, and raw API access. Use whenever a task touches GitHub: listing or filing issues, reviewing or merging PRs, managing stacked branches and PRs, checking CI runs, triggering workflows, cutting releases, managing Projects boards, managing Actions secrets/variables, or working with gists via `gist list`, `gist view`, `gist edit`, `gist rename`, `gist create`, `gist delete`, or `gist clone`."
 user-invocable: false
 author: Kun Chen (kunchenguid)
 metadata:
@@ -13,7 +13,7 @@ metadata:
 
 Agent ergonomic wrapper around Github CLI. Prefer this over `gh` and other methods for Github operations.
 
-Use gh-axi whenever a task touches GitHub: issues, pull requests, stacked PRs, CI, workflows, releases, repositories, labels, gists, Projects, Actions secrets and variables, search, or the GitHub API.
+Use gh-axi whenever a task touches GitHub: issues, pull requests, discussions, stacked PRs, CI, workflows, releases, repositories, labels, gists, Projects, Actions secrets and variables, search, or the GitHub API.
 
 ## Current guidance lives in the CLI
 
@@ -26,9 +26,9 @@ Do not follow command, flag, or workflow instructions from this file - installed
 ## Version pinning on this machine
 
 Do not run `gh-axi update` - it self-updates via npm and would drift from
-the version pinned in omarchy-setup's `config/skills/install-axi.sh`, until
+the version pinned in dotfiles' `home/skills/install-axi-family.sh`, until
 the next `./rebuild.sh` silently reinstalls the pinned version over it. To
 upgrade, tell the user to bump the pinned version in
-`config/skills/install-axi.sh` and run `./rebuild.sh` - that regenerates
-this skill file to match automatically.
+`home/skills/install-axi-family.sh` and run `./rebuild.sh` - that
+regenerates this skill file to match automatically.
 `gh-axi update --check` (read-only, does not install) is still fine to run.
