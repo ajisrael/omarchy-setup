@@ -107,10 +107,10 @@ in
       source = link "tmux/tmux.conf";
       force = true; # composed: omarchy default + personal section
     };
-    # Phase 4.4: nvim is the vendored kickstart fork (config/nvim), linked as a
-    # whole directory so live edits apply instantly. force clobbers the
-    # omarchy-nvim-seeded ~/.config/nvim - move it aside before the first
-    # switch (mv ~/.config/nvim{,.omarchy-seed.bak}). Inside the tree,
+    # nvim is the user's kickstart.nvim fork, a git submodule at config/nvim
+    # (shared with the macOS dotfiles repo), linked as a whole directory so
+    # live edits apply instantly. force clobbers an omarchy-nvim-seeded
+    # ~/.config/nvim on a fresh box. Inside the fork,
     # lua/config/omarchy-theme.lua keeps `omarchy theme set` working.
     ".config/nvim" = {
       source = link "nvim";

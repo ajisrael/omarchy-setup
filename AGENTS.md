@@ -122,9 +122,8 @@ HM stays user-scope only and must not expand into desktop-config territory:
   NOT packaged anywhere or needing user-scope pinning -> `home.packages`
   (nix layer). Never both.
 - HM deliberately does NOT own: `~/.config/git/config` (hand-maintained on
-  this box - don't add programs.git), `.config/nvim` (Phase 4.4 will link
-  the kickstart fork; omarchy-nvim seed stays until then), shell/theme/
-  terminal config (omarchy owns those).
+  this box - don't add programs.git), shell/theme/terminal config (omarchy
+  owns those).
 - Exception: the hyprland personal override stubs ARE HM-owned (Phase 5
   landed early). `config/hypr/{bindings,input,monitors}.lua` are linked into
   `~/.config/hypr/` (see `home.nix`), and the nix-store target is writable.
@@ -151,6 +150,28 @@ HM stays user-scope only and must not expand into desktop-config territory:
   change is only really live for the Mac once `waynergy.service` has restarted.
   Verify per-keyboard with
   `hyprctl -j devices | jq -r '.keyboards[] | "\(.name) \(.options)"'`.
+
+## config/nvim is a submodule (the user's kickstart.nvim fork)
+
+`config/nvim` is a git submodule of `ajisrael/kickstart.nvim`, the same fork
+the macOS dotfiles repo pins, HM-linked to `~/.config/nvim`. It is shared
+with the Mac, so every change must work on both: Omarchy-only behaviour is
+guarded inside the fork (the theme pipeline runs only when `omarchy` or its
+theme state file exists - off Omarchy it is plain tokyonight; the OSC 52 /
+wl-copy clipboard is skipped on macOS). Never re-vendor it or patch it here.
+
+Change it in the fork, then bump the pointer:
+
+```sh
+cd config/nvim && git pull origin master && cd ../..
+git add config/nvim && git commit   # records the new submodule commit
+```
+
+Commits made inside the submodule use the GitHub noreply author email
+(set in its local git config) - the fork is public. `nvim-pack-lock.json`
+is gitignored in the fork on purpose: Omarchy theme switches add plugins,
+so a shared lockfile would churn between machines. Fresh clones need
+`git clone --recurse-submodules` (or `git submodule update --init`).
 
 ## Radio recovery scripts (maint/)
 

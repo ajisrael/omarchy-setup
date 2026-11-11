@@ -26,6 +26,7 @@ setup; do not evolve it. The migration story that led here is in
 | `config/libinput/local-overrides.quirks` | Tags the SPI keyboard as internal so touchpad disable-while-typing fires -> `/etc/libinput/local-overrides.quirks`. |
 | `config/hypr/input.lua` | Personal input stub: natural scroll, tap-to-click off. HM-linked to `~/.config/hypr/input.lua`; everything else under hypr/ stays Omarchy's. |
 | `config/hypr/monitors.lua` | eDP-1 scale 1.6 (GDK_SCALE 2). HM-linked to `~/.config/hypr/monitors.lua`. |
+| `config/nvim/` | Submodule: the user's kickstart.nvim fork (shared with dotfiles). Omarchy theme pipeline + Linux clipboard are guarded inside the fork. |
 | `config/tmux/tmux.conf` | Composed tmux config = Omarchy default + personal section. |
 | `config/tmux/tmux-scripts/` | Sessionizer family (f sessionizer, todos, treehouse pool). |
 | `config/bash/bashrc-personal` | Shell fragments sourced by `~/.bashrc`. |
@@ -58,7 +59,8 @@ dead until Phase "keyboard fix" completes below (also true in the installer).
 1. **Install Omarchy** from its ISO: full disk, encryption on. Answer the
    wizard; let it boot to the Quickshell desktop.
 2. **Clone this repo**: connect Wi-Fi (network menu in the shell), then
-   `git clone <this-repo> ~/omarchy-setup`.
+   `git clone --recurse-submodules <this-repo> ~/omarchy-setup`
+   (`config/nvim` is a submodule).
 3. **Packages**: `yay -S acpi_call-dkms actkbd` (AUR; run from a terminal,
    not a foot split, in case yay prompts for sudo).
 4. **Kernel**: keep the `linux-omarchy` build under
@@ -129,8 +131,9 @@ Tracked against docs/omarchy-migration-plan.md:
       with `omarchy pkg add ansible-core` if wanted). The `~/.ssh/github`
       key, `known_hosts`, and gnupg public keyring are also restored.
       NOTE: `.env` contents are never read or printed by agents.
-- [ ] Phase 4.4: nvim config ONLY (kickstart fork via HM `.config/nvim`
-      link). All other apps install ad hoc with `omarchy pkg add` /
+- [x] Phase 4.4: nvim config ONLY - the kickstart.nvim fork as a git
+      submodule at `config/nvim` (shared with dotfiles), HM-linked to
+      `~/.config/nvim`. All other apps install ad hoc with `omarchy pkg add` /
       `omarchy install <name>` when needed - deliberately NOT pre-ported.
       NOTE: opencode + node already present via mise - do NOT double-install
       pacman nodejs/npm; keep mise as their owner.

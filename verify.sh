@@ -133,6 +133,22 @@ while IFS=$'\t' read -r rel target; do
 	fi
 done <<<"$link_pairs"
 
+# Submodules (config/nvim = the kickstart.nvim fork, linked above): must be
+# initialized and at the commit this repo pins; local edits only warn.
+while read -r status_line; do
+	[ -n "$status_line" ] || continue
+	flag="${status_line:0:1}"; sub_path="$(awk '{print $2}' <<<"${status_line:1}")"
+	case "$flag" in
+		-) fail "submodule $sub_path not initialized - git submodule update --init" ;;
+		+) warn "submodule $sub_path checked out at a different commit than pinned - commit the pointer or 'git submodule update'" ;;
+		U) fail "submodule $sub_path has merge conflicts" ;;
+		*) pass "submodule $sub_path at pinned commit" ;;
+	esac
+	if [ "$flag" != "-" ] && [ -n "$(git -C "$DIR/$sub_path" status --porcelain 2>/dev/null)" ]; then
+		warn "submodule $sub_path has uncommitted changes - commit them in the fork"
+	fi
+done < <(git -C "$DIR" submodule status 2>/dev/null)
+
 hm_gens="$(find "$HOME/.local/state/nix/profiles" -maxdepth 1 -name 'home-manager-*-link' 2>/dev/null | wc -l)"
 if [ "$hm_gens" -gt 10 ]; then
 	warn "$hm_gens home-manager generations kept - run ./prune.sh"

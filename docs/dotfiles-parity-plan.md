@@ -1,6 +1,6 @@
 # Dotfiles Parity Plan - Shared Configs, zsh, and Agent Tooling
 
-Status: **in progress** (written 2026-11-11). Phase B done.
+Status: **in progress** (written 2026-11-11). Phases B and E3 done.
 
 Goal: bring omarchy-setup up to the improvements `~/dotfiles` gained since
 this repo was scaffolded (2026-08-24), switch the interactive shell to
@@ -139,6 +139,17 @@ which land with E1.
    `yay`. `verify.sh` shellchecks the repo's scripts.
 
 ### Phase E3: nvim as a submodule of the user's fork
+
+**Done 2026-11-11.** a081e22 was a pre-history-rewrite hash; the vendored
+base matched the fork's master `729e125` exactly (minus `.github/` and
+`doc/tags`). Fork master fast-forwarded to `5e32eed` with four guarded
+commits (stylua via conform; gopls only with a Go toolchain - Go is now
+installed here, so it is enabled and installs fine; Linux-only OSC 52
+clipboard; Omarchy theme pipeline with an unchanged tokyonight path off
+Omarchy). `lua/custom/plugins/image.lua` was NOT carried over: it was dead
+code (`require 'custom.plugins'` is commented out and the file returned a
+lazy.nvim spec this vim.pack config never reads). Mac: bump dotfiles'
+`home/config/nvim` pointer to pick these up.
 
 8. Confirm a081e22 is in the user's kickstart.nvim fork history.
 9. Upstream the 4 local commits into the fork, each guarded so the Mac is
