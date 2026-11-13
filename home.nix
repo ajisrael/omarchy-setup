@@ -203,6 +203,9 @@ in
     # opencode server the plugin hands over on the exec command line; Jump
     # falls through to omarchy-notification-jump.
     ".local/bin/omarchy-permission-menu".source = link "bin/omarchy-permission-menu";
+    # SUPER + click on a link in a foot + tmux pane opens it (bound in
+    # config/hypr/bindings.lua; maps the pointer to the tmux cell under it).
+    ".local/bin/open-link-under-cursor".source = link "bin/open-link-under-cursor";
     # OpenCode Go usage for the omarchy.agents bar panel: the collector writes
     # ~/.local/state/omarchy/agents/usage/opencode.json (the panel discovers
     # it on its own), refreshed by the declarative user timer. No packaged

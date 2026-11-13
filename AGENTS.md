@@ -209,6 +209,14 @@ HM stays user-scope only and must not expand into desktop-config territory:
   `hyprctl configerrors`) at the end, so a rebuild is fully self-contained.
   If editing hypr files directly (no rebuild), still run `hyprctl reload` and
   check `hyprctl configerrors` yourself.
+- SUPER + click opens the link under the pointer (`config/bin/open-link-under-cursor`,
+  bound as a `click` bind in `bindings.lua`). Hyprland consumes SUPER + click
+  and foot cannot click-open, so the script maps the pointer to a cell (monitor
+  scale, foot `pad`, tmux `client_cell_width/height`, status line, pane
+  geometry, copy-mode scroll) and reads the OSC 8 link or plain URL there with
+  `capture-pane -e`. Only foot windows running tmux; anything else is a silent
+  no-op. `binds:drag_threshold` keeps SUPER + drag as Omarchy's window move.
+  Test with `open-link-under-cursor --at X,Y --dry-run`.
 - Do NOT add HM modules that generate hyprland-style desktop config; track
   plain override files under `config/hypr/` instead.
 - `config/hypr/input.lua` deliberately blanks `input.kb_options` to undo

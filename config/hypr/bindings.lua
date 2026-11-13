@@ -41,6 +41,14 @@ o.bind("SUPER + CTRL + SHIFT + 4", "Extract text (OCR)", "omarchy capture text")
 -- LidAwake indicator in ajisrael.indicators.
 o.bind("SUPER + CTRL + ALT + S", "Lid sleep toggle", "lid-sleep")
 
+-- SUPER + click: open the link under the pointer in the browser (the
+-- Cmd-click habit; ~/.local/bin/open-link-under-cursor reads it out of the
+-- foot + tmux pane under the pointer, OSC 8 links included). Omarchy's
+-- SUPER + left-drag still moves windows: with a drag threshold, a press that
+-- moves past it starts the move, one released before it is a click.
+hl.config({ binds = { drag_threshold = 10 } })
+o.bind("SUPER + mouse:272", "Open link under cursor", "open-link-under-cursor", { click = true })
+
 -- Logitech MX Keys examples:
 -- o.bind("SUPER + SHIFT + S", nil, "omarchy-capture-screenshot")
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
