@@ -28,6 +28,10 @@
 #   omarchy pkg add shellcheck actionlint  # repo linters (extra); verify.sh
 #                                       # shellchecks every repo script and
 #                                       # FAILs on findings once installed
+#   omarchy pkg add qemu-desktop        # QEMU full-system emulation + KVM
+#                                       # (extra). qemu-user-static(-binfmt)
+#                                       # is already present for foreign-arch
+#                                       # containers; this adds the VM side.
 #   ~/build/linux/rebuild-patch.sh      # builds+installs the patched kernel;
 #                                       # if already built but not installed,
 #                                       # this script installs the packages
