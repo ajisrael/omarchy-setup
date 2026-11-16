@@ -198,7 +198,13 @@ HM stays user-scope only and must not expand into desktop-config territory:
   (nix layer). Never both.
 - HM deliberately does NOT own: `~/.config/git/config` (hand-maintained on
   this box - don't add programs.git), shell/theme/terminal config (omarchy
-  owns those).
+  owns those), and `~/.claude/settings.json` (runtime state that `alfred`
+  rewrites - it injected the SessionStart/End hooks and kept a
+  `settings.json.alfred-bak`). The Claude statusLine block pointing at
+  `~/.claude/statusline-command.sh` was added by hand; the script itself IS
+  managed (vendored dotfiles link in home.nix) and its colors are ANSI 0-15
+  so they follow `omarchy theme set`. If alfred rewrites settings.json again
+  and drops statusLine, re-add the 3-line block.
 - Exception: the hyprland personal override stubs ARE HM-owned (Phase 5
   landed early). `config/hypr/{bindings,input,monitors}.lua` are linked into
   `~/.config/hypr/` (see `home.nix`), and the nix-store target is writable.

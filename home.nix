@@ -251,6 +251,12 @@ in
     ".claude/skills/tasks-axi/SKILL.md".source = link "skills/tasks-axi/SKILL.md";
     ".agents/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
     ".claude/skills/quota-axi/SKILL.md".source = link "skills/quota-axi/SKILL.md";
+    # Claude Code statusline (vendored dotfiles): model | cwd | git branch
+    # counts | ctx-window usage, ANSI 0-15 accents that follow the terminal
+    # theme. ~/.claude/settings.json stays unmanaged runtime state (alfred
+    # rewrites it) - its statusLine block pointing at this path is added by
+    # hand.
+    ".claude/statusline-command.sh".source = vendored "claude/statusline-command.sh";
     # Global agent context: the vendored dotfiles home/AGENTS.md and
     # COMMITS.md (shared with the Mac), plus this machine's own
     # INSTALLATIONS.md. Unlike the dotfiles repo this only wires opencode
