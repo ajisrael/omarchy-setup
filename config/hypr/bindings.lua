@@ -54,6 +54,50 @@ o.bind("SUPER + mouse:272", "Open link under cursor", "open-link-under-cursor", 
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
 -- o.bind("SUPER + PERIOD", nil, "omarchy-shell shell toggle omarchy.emojis")
 
+-- SUPER + + / SUPER + -: resize text in the focused foot terminal. Foot owns
+-- Ctrl + = / Ctrl + - as its font increase/decrease keys, so forward those with
+-- the same down/up split Omarchy uses for its clipboard shortcuts (sending a
+-- bare shortcut can leave synthetic key state stuck/repeating). On this
+-- keyboard + is SHIFT + code:21 and - is code:20. Only foot windows tagged
+-- "terminal" are targeted so other apps don't zoom.
+local function send_shortcut_once(mods, key)
+  return function()
+    hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
+
+    hl.timer(function()
+      hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "up" }))
+    end, { timeout = 50, type = "oneshot" })
+  end
+end
+
+local function active_window_is_terminal()
+  local window = hl.get_active_window()
+  if not window then
+    return false
+  end
+
+  for _, tag in ipairs(window.tags or {}) do
+    if tag:gsub("%*$", "") == "terminal" then
+      return true
+    end
+  end
+
+  return false
+end
+
+local function terminal_font_shortcut(mods, key)
+  return function()
+    if active_window_is_terminal() then
+      send_shortcut_once(mods, key)()
+    end
+  end
+end
+
+-- Replaces Omarchy's "Expand window down".
+o.rebind("SUPER + SHIFT + code:21", "Terminal text larger", terminal_font_shortcut("CTRL", "equal"))
+-- Replaces Omarchy's "Expand window left".
+o.rebind("SUPER + code:20", "Terminal text smaller", terminal_font_shortcut("CTRL", "minus"))
+
 -- F9 push-to-talk. Toggle dictation uses the Omarchy default Alt + Space
 -- (Option + Space on this keyboard), so no override is needed here.
 if o.dictation_installed and o.dictation_installed() then
