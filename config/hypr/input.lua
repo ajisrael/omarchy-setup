@@ -11,6 +11,10 @@ hl.config({
     -- sequences in ~/.XCompose stop being reachable, which is the point.
     kb_options = "",
 
+    -- Same macOS-style inverted scrolling as the touchpad below, applied to
+    -- the mouse wheel (and any virtual pointer waynergy brings in).
+    natural_scroll = true,
+
     touchpad = {
       -- macOS muscle memory from archeus.
       natural_scroll = true,
