@@ -32,6 +32,13 @@
 #                                       # (extra). qemu-user-static(-binfmt)
 #                                       # is already present for foreign-arch
 #                                       # containers; this adds the VM side.
+#   omarchy pkg add opentofu sops age ansible python-hvac aws-cli-v2
+#                                       # homelab IaC toolchain (extra): tofu,
+#                                       # SOPS + age for the bootstrap secrets,
+#                                       # Ansible + hvac for OpenBao lookups,
+#                                       # AWS CLI v2 for browser `aws login`
+#                                       # sessions (temporary credentials
+#                                       # only; no access keys on this box).
 #   ~/build/linux/rebuild-patch.sh      # builds+installs the patched kernel;
 #                                       # if already built but not installed,
 #                                       # this script installs the packages
