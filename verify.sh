@@ -397,8 +397,8 @@ PROBE
 	else
 		fail "interactive zsh startup printed: $(head -5 <<<"$noise" | tr '\n' ' ')"
 	fi
-	if grep -q '^@@ p10k=1 ga=1 zd=1 tdl=1 opencode=opencode: function' <<<"$out"; then
-		pass "zsh loads Powerlevel10k, Omarchy's aliases/functions and the opencode wrapper"
+	if grep -q '^@@ p10k=1 ga=1 zd=1 tdl=1 opencode=opencode: command' <<<"$out"; then
+		pass "zsh loads Powerlevel10k, Omarchy's aliases/functions and resolves opencode"
 	else
 		fail "zsh is missing pieces: $(grep '^@@ p10k' <<<"$out")"
 	fi
