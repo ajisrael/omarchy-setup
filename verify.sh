@@ -420,12 +420,6 @@ fi
 # ---------------------------------------------------------------------------
 section "Secrets (presence only - contents are never read)"
 
-check ".env.vault present" ".env.vault missing" test -f "$DIR/.env.vault"
-if [ -f "$DIR/.env" ]; then
-	pass ".env present (opencode MCP secrets)"
-else
-	warn ".env missing - run build/decrypt-secrets.sh before launching opencode"
-fi
 check "~/.ssh/github key present" "~/.ssh/github key missing" test -f "$HOME/.ssh/github"
 
 # ---------------------------------------------------------------------------

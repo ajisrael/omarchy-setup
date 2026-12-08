@@ -6,19 +6,6 @@ export EDITOR='nvim'
 
 alias vim="nvim"
 
-# opencode: load MCP server secrets (repo-root .env, decrypted by
-# build/decrypt-secrets.sh) into the session env, then launch. `command`
-# bypasses this function so the mise-managed binary resolves via PATH;
-# the source is guarded because .env won't exist on a fresh clone.
-opencode() {
-    if [[ -f "$HOME/omarchy-setup/.env" ]]; then
-        set -a
-        source "$HOME/omarchy-setup/.env"
-        set +a
-    fi
-    command opencode "$@"
-}
-
 # tmux-sessionizer on Ctrl-F.
 bind -x '"\C-f": tmux-sessionizer'
 

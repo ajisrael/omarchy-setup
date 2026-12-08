@@ -45,18 +45,3 @@ unset __omarchy_fn
 # bashcompinit (compinit already ran inside oh-my-zsh).
 autoload -U +X bashcompinit && bashcompinit
 source "$OMARCHY_PATH/default/bash/completions"
-
-# opencode: load MCP server secrets (this repo's .env, decrypted by
-# build/decrypt-secrets.sh) into the session env, then launch. Replaces the
-# shared config's alias, which points at the Mac's secrets file. `command`
-# bypasses this function; the source is guarded for fresh clones.
-unalias opencode 2>/dev/null
-opencode() {
-  local env_file="${${(%):-%x}:A:h:h:h}/.env"
-  if [[ -f "$env_file" ]]; then
-    set -a
-    source "$env_file"
-    set +a
-  fi
-  command opencode "$@"
-}

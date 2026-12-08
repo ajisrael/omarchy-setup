@@ -3,6 +3,8 @@
 # this module owns the disjoint $HOME surface: ssh, direnv, the composed
 # .bashrc + tmux conf links, opencode JSONs, agent skills, and packages that
 # are not in the Arch repos. Do not expand it into desktop-config generation.
+# Exception: the foot transparency include is linked below (not foot.ini itself)
+# because Omarchy regenerates foot.ini on theme changes and already includes it.
 { pkgs, config, treehousePackage, ... }:
 
 let
@@ -139,6 +141,29 @@ in
       force = true;
     };
     ".config/git/ignore".source = link "git/ignore";
+    # foot reads this small override from its user-owned foot.ini. Omarchy
+    # regenerates foot.ini on theme changes, so this is the one terminal-adjacent
+    # file home-manager owns; the palette itself stays theme-generated.
+    ".config/foot/transparency.ini" = {
+      source = link "foot/transparency.ini";
+      force = true; # replaces the existing hand-maintained copy on first switch
+    };
+    # User template for the generated themed foot.ini. omarchy-theme-set-foot
+    # reads alpha from that generated file when it OSC-retints running windows,
+    # so theme switches keep the translucency instead of snapping back opaque.
+    ".config/omarchy/themed/foot.ini.tpl" = {
+      source = link "omarchy/themed/foot.ini.tpl";
+      force = true;
+    };
+    # Omarchy runs theme-set hooks after every `omarchy theme set`. OpenCode v2
+    # does not notice OSC palette retints through foot/tmux, so this sends
+    # SIGUSR2 to interactive TUI processes only. The service and pty daemon are
+    # excluded by the script itself; it is fail-open and logs to
+    # ~/.local/state/omarchy/hooks/opencode-theme-refresh.log.
+    ".config/omarchy/hooks/theme-set.d/opencode-theme-refresh.hook" = {
+      source = link "omarchy/hooks/theme-set.d/opencode-theme-refresh.hook";
+      force = true;
+    };
     # hyprland personal override stubs (Phase 5): input.lua (touchpad feel),
     # monitors.lua (eDP-1 scale 1.6). Plain files - omarchy owns everything
     # else under ~/.config/hypr/; these two replace its seeded stubs.
@@ -213,10 +238,16 @@ in
     # only scans the read-only package bin, so this runs standalone.
     ".local/bin/omarchy-agent-usage-opencode".source = link "bin/omarchy-agent-usage-opencode";
     # opencode: force-clobbers the stock omarchy seeds with the real configs
-    # (MCP servers, permissions, theme, vim plugin). Restart opencode after a
-    # switch to pick up changes. node_modules/ next to these are runtime state.
+    # (permissions, theme, vim plugin). cli.json is the terminal/TUI
+    # half (theme.name=system + mode=dark, vim plugin, diffs, session UI); it is
+    # separate from opencode.json and now tracked here too. Config reloads live;
+    # node_modules/ next to these are runtime state.
     ".config/opencode/opencode.json" = {
       source = link "opencode/opencode.json";
+      force = true;
+    };
+    ".config/opencode/cli.json" = {
+      source = link "opencode/cli.json";
       force = true;
     };
     # opencode toast plugin: desktop attention notifications through Omarchy's

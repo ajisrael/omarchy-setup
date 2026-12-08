@@ -87,9 +87,7 @@ dead until Phase "keyboard fix" completes below (also true in the installer).
    `~/.config/tmux/tmux.conf`; `treehouse` comes back on PATH with the first
    rebuild; per-project `.tmux-sessionizer-config` files return with each
    clone.
-9. **Secrets**: `.env` for opencode (see
-   [docs/opencode-secrets.md](docs/opencode-secrets.md)), `~/.ssh/`,
-   `~/.gnupg/`.
+9. **Secrets**: `~/.ssh/`, `~/.gnupg/`.
 
 ## Daily ops cheatsheet
 
@@ -128,12 +126,11 @@ Tracked against docs/omarchy-migration-plan.md:
       green (`./build/bootstrap-nix.sh` + `./rebuild.sh`). HM owns
       .bashrc/tmux.conf/git-ignore/opencode links; treehouse back on
       PATH for `prefix W`.
-- [x] Secrets restore: `.vault.env` + `.env` restored from the backup drive
-      (`.env` copied as plaintext; `build/decrypt-secrets.sh` remains for
-      re-deriving it from `.env.vault` - requires `ansible-core`, install
-      with `omarchy pkg add ansible-core` if wanted). The `~/.ssh/github`
-      key, `known_hosts`, and gnupg public keyring are also restored.
-      NOTE: `.env` contents are never read or printed by agents.
+- [x] Secrets restore: `~/.ssh/github` key, `known_hosts`, and gnupg public
+      keyring restored from the backup drive. The opencode MCP secrets
+      pipeline (`.env` / `.env.vault` / `.vault.env` /
+      `build/decrypt-secrets.sh`) was removed in Dec 2026 - the hosted MCP
+      services no longer exist.
 - [x] Phase 4.4: nvim config ONLY - the kickstart.nvim fork as a git
       submodule at `config/nvim` (shared with dotfiles), HM-linked to
       `~/.config/nvim`. All other apps install ad hoc with `omarchy pkg add` /
